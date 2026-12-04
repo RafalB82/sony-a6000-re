@@ -30,6 +30,15 @@ the a6000 board plus ~20 a6000-only device models (NAND, DFE, DMAC/MDMA/AIF, HDM
 jog/TPU, audio, ZIMA JPEG, AR6003 SDIO, NFC, USB host, …). Shared-model changes are
 opt-in properties whose defaults keep the a6400 behaviour.
 
+**Two repositories, two roles.** [`voxivoid/a6000-qemu`](https://github.com/voxivoid/a6000-qemu)
+is the research repository: a QEMU **10.1.0** machine, the ISP map with its raw data, the
+look kit, and `docs/reference/` — notes taken on the **ILCE-5000 (same SoC, firmware
+1.10)** and explicitly not A6000-verified. ivica00's tree **ports that machine to QEMU
+11.1.3** and adds later work from Kagander (dial, eye sensor, pin interrupts, DFE model,
+GPU sub-list length, simulated still capture, speaker) plus the Mods-menu and PhotonBin
+mods. So the port is the more capable machine; upstream is the evidence source — and
+upstream's `docs/reference/` **addresses belong to 1.10 and must not be used for 3.21**.
+
 Boot is **two-stage**, as on the camera: a stage-1 loader performs the
 NAND-dependent duties of the Sony bootloader with Sony's own NAND stack (MUMIN
 hand-off to PA `0x80000000`, `Backup.bin` to the PA in its header, boot mode
@@ -66,6 +75,12 @@ credentials `0x013e0016`–`0x013e0018`, WLAN channel range `0x0147*`),
 which hands the image to `CameraOnDemandSaver.so`; av-cam reads it at lens attach.
 **[S]**
 
+One correction to upstream: its README says the 3.21 updater has no generic
+`Backup.bin`. That holds for a *per-unit* settings store, but the updater does ship 11
+complete factory-default `Backup.bin` files, one per region ([04](04-settings-store.md)),
+and ivica00's `mknand_synth.py` uses that template — which is why the machine boots with
+no dump at all.
+
 ## 2. The ISP map (CamCore CC block)
 
 The CamCore CC register block is physical **`0xF3200000`**; av-cam (VA = PA −
@@ -100,6 +115,10 @@ diffing two camera states. In the published snapshots, 870 words of
 `0x16000…0x16dff` and the `0x15700` and `0x15b00` blocks change with nothing
 touched (AE/AWB/scene state); the real style parameters were the gamma table, the
 matrix and 3D-LUT bank #3. Without the control, those tables look like style data.
+
+The numbers above are reproducible from upstream's raw data: `docs/data/isp_regs_static_live.tsv`
+(415 accessors), `isp_live_dump.txt`, and the control/diff snapshots under
+`docs/data/snaps/` (in `voxivoid/a6000-qemu`, commit `62cf3bc`).
 
 Not found in the scanned pages: high-ISO NR strength (likely software `KKNR`/`CCNR`/
 `LFNR` or a DDR table), black level, the 3D-LUT grid format, the matrix/gamma order.
@@ -140,12 +159,13 @@ manual:
 | Eye sensor | GPIO P1.6, active low → key `0x708B` = 1 | **[S]** |
 | Speaker | AudioIp `0xF3420000`: ring base/size `+0x1C00/+0x1C04`, start/end `+0x1C0C/+0x1C18`, command `0xF1`, kick bit `+0x1C60`; files are 32-byte blocks, mono 16 kHz | **[S]** |
 | SA DSP cores | `0xF34A0000` / `0xF34B0000` / `0xF34C0000` / `0xF35C0000`, IRQ 51–66, ZIMA JPEG ops `0x11/0x13/0x16/0x18/0x19/0x1A` | **[S/E]** bases and IDs come from the shared CXD90014 model; on the A6000 the emulator exercises only the JPEG fill/encode/decode path |
-| E-mount lens HLE | handshake P5.4 / P2.11 / P0.5 / P2.10, UART1 750 kbaud over MDMA, frame `F0 \| u16 len \| type \| b4 \| blocks \| u16 sum \| 55`, block lengths from a table at av-cam `0x43ED86E0` | **[S]** |
+| E-mount lens HLE | handshake P5.4 / P2.11 / P0.5 / P2.10, UART1 750 kbaud over MDMA, frame `F0 \| u16 len \| type \| b4 \| blocks \| u16 sum \| 55`, block lengths from a table at av-cam `0x43ED86E0` | **[S] reference build (a5000 1.10)** — ported into the A6000 machine, but the lens was **not re-checked on an A6000**; the addresses are 1.10 and were not re-found in 3.21 |
 
 The lens model answers only the startup blocks `01 07 08 09 0a 0b 0d 10`, which is
-enough for the body to accept the lens; the periodic type-1 frames (blocks 5/6) that
-carry focus/zoom/aperture are never requested in the emulator, because av-cam's AE
-control/apply job is not scheduled there. So aperture and F-number stay unreported.
+enough for the body to accept the lens **on the reference body (a5000 1.10)**; the
+periodic type-1 frames (blocks 5/6) that carry focus/zoom/aperture are never requested
+there, because av-cam's AE control/apply job is not scheduled. So aperture and F-number
+stay unreported. Whether the same block lengths hold on the A6000 was not checked.
 
 ## 5. Boundaries
 
@@ -156,11 +176,16 @@ control/apply job is not scheduled there. So aperture and F-number stay unreport
 - **No `sabin` execution.** The SA cores are HLE models with a ZIMA command hook.
 - **No `dfe.bin` analysis** — that stays this repository's doc [05](05-dfe.md); the
   emulator only models the SoC side of the DFE link.
+- **Reference notes are ILCE-5000 1.10.** Upstream `docs/reference/` (40+ documents,
+  ~1.4 MB: boot, NAND protocol, sub-micro link, sensor/ISP, LIVEVIEW, USB, Wi-Fi, GPU,
+  still capture) was written on the sibling body and is explicitly not A6000-verified;
+  its firmware addresses are wrong for 3.21. Use the hardware facts as a starting
+  point, never the addresses.
 - **No flashing, no NAND writes** on a camera; the emulator's NAND is a read-only
   snapshot, and a NAND dump holds personal data.
-- Licence: the emulator is **GPL-2.0-or-later** (except `tools/pmca-socket/`, MIT);
-  the docs and the look kit are MIT. Facts can be cited with attribution; GPL code
-  must not be pulled into this MIT repository.
+- Licence: the machine code is **GPL-2.0-or-later**; upstream documentation is
+  **CC BY 4.0** (the mirrored look-kit README says MIT, and ivica00's repository is
+  MIT). Cite with attribution; GPL code must not be pulled into this MIT repository.
 
 ## 6. What this changes in our documents
 
@@ -184,7 +209,10 @@ firmware, which is what makes the [C] addresses above usable here.
 
 - `ivica00/bionz-x-research`: `emulators/a6000/`, `docs/a6000/`, `mods/a6000/`,
   `docs/evidence/external-a6000-{emulator,mods}/`, `src/a6400/targets/bodies/ilce_6000.py`.
-- `voxivoid/a6000-qemu` commit `62cf3bc` (QEMU 10.1.0) — machine, ISP research, look kit.
+- `voxivoid/a6000-qemu` commit `62cf3bc` (QEMU 10.1.0) — the machine source, the ISP map
+  **and its raw data** (`docs/data/isp_regs_static_live.tsv`, `docs/data/snaps/`), the
+  look kit, `A6000_ROADMAP.md`, `AI_WORKFLOW.md`, and the ILCE-5000 `docs/reference/`
+  notes (1.10, not A6000-verified).
 - `Kagander/a6k-emulator` — dial, eye sensor, pin interrupts, DFE model, GPU sub-list
   length, simulated still capture, speaker.
 - `Oein/a5000-emulator` base commit `6ad36bd` — the device models the machine grew from.

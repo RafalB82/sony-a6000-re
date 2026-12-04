@@ -133,10 +133,11 @@ Dumpy zrobione **na Sony ILCE-A6000** — tym samym modelu.
 dokumentacja dumpów podaje tylko format ramki. Odzyskanie wymaga disassembly warstwy
 `LENS_PDR` albo nowych dumpów z własnym dekoderem.
 
-### Layout ramki z parsera firmware (dopisek 2026)
+### Layout ramki z parsera referencyjnego (dopisek 2026)
 
-Model obiektywu w emulatorze a6000 dekoduje ramki parserem samego av-cam
-(`436B61D8`, 3.21):
+Model obiektywu w emulatorze A6000 dekoduje ramki parserem udokumentowanym na
+**ILCE-5000, firmware 1.10** (`436B61D8`). Model portowano do maszyny A6000, ale
+obiektywu nie sprawdzono ponownie na A6000, a adresu nie odnaleziono w 3.21.
 
 ```
 0xF0 | u16 length LE | type | b4 | blocks | u16 sum LE | 0x55
@@ -147,17 +148,18 @@ Model obiektywu w emulatorze a6000 dekoduje ramki parserem samego av-cam
   CRC16).
 - `type & 7 == 2` to żądanie z body; odpowiedź to jedna ramka type-2 z jednym blokiem
   na każde zamówione id, po kolei, każdy dopełniony do stałej długości bloku.
-- Id bloków mają stałe długości żądania/odpowiedzi z tabeli w av-cam (`0x43ED86E0`);
-  body akceptuje obiektyw po blokach startowych `01 07 08 09 0a 0b 0d 10`.
-- Handshake na P5.4 (body „H1") i P2.11 („H2"), echo na P0.5 / P2.10; faza danych to
+- Id bloków mają stałe długości żądania/odpowiedzi z tabeli pod `0x43ED86E0` w buildzie
+  referencyjnym; na **a5000** body akceptuje obiektyw po blokach startowych
+  `01 07 08 09 0a 0b 0d 10`.
+- Handshake na P5.4 (body „H1”) i P2.11 („H2”), echo na P0.5 / P2.10; faza danych to
   UART1 750 kbaud, przenoszony przez memory DMA pod `0xF0102000`.
 
 To drugie odczytanie tego samego formatu — z disassembly, nie z dumpów
 (`[E/S]` w [17](17-emulator-i-isp.md)). Jest wewnętrznie spójne, ale nie sprawdzone
-względem przechwytu; przed budową emulatora obiektywu zweryfikować jedną ramkę bajt po
-bajcie. Ten sam model tłumaczy, czemu emulator nigdy nie widzi periodycznych bloków
-type-1 5/6: zadanie AE control/apply w av-cam nie jest tam planowane, więc aperture i
-ogniskowa nie są nigdy zamawiane.
+względem przechwytu, a jego adresy są z 1.10, nie z 3.21; przed budową emulatora
+obiektywu zweryfikować jedną ramkę bajt po bajcie. Ten sam model tłumaczy, czemu
+emulator nigdy nie widzi periodycznych bloków type-1 5/6: zadanie AE control/apply
+w av-cam nie jest tam planowane, więc aperture i ogniskowa nie są nigdy zamawiane.
 
 ## 4. Obiektyw manualny (bez elektroniki): co jest wymagane, co możliwe
 

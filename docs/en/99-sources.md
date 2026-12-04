@@ -31,10 +31,12 @@ source — treat as hypothesis.
 - **`ivica00/bionz-x-research`** — BIONZ X/XR clean-room emulation and mods. Its A6000
   material (`emulators/a6000/`, `docs/a6000/`, `mods/a6000/`) is an **external receipt**
   from `voxivoid` and `Kagander`, with per-claim evidence labels and SHA-256 of the
-  inputs. Docs and look kit MIT, emulator GPL-2.0-or-later; no CXD90045 claim. See
-  [17](17-emulator-and-isp.md).
+  inputs. Machine code GPL-2.0-or-later; upstream documentation CC BY 4.0 (the mirrored
+  look-kit README says MIT); no CXD90045 claim. See [17](17-emulator-and-isp.md).
 - **`voxivoid/a6000-qemu`** (commit `62cf3bc`) — the ILCE-6000 QEMU machine, the ISP
-  register map and the `/dev/mem` look kit; a fork of Oein's a5000 emulator.
+  register map **with its raw snapshots and accessor tables**, and the `/dev/mem` look
+  kit; a fork of Oein's a5000 emulator. Its `docs/reference/` is a set of **ILCE-5000
+  1.10** notes, explicitly not A6000-verified, with 1.10 firmware addresses.
 - **`Kagander/a6k-emulator`** — control dial, eye sensor, pin interrupts, DFE model,
   GPU sub-list length, simulated still capture and speaker; fork of voxivoid's.
 - **`Oein/a5000-emulator`** — the base device models (SMAPH/P3D, interrupt

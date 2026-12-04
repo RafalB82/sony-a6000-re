@@ -132,10 +132,11 @@ The captures were taken **on a Sony ILCE-A6000** — the same model.
 dump documentation gives only the frame format. Recovering them requires disassembling
 the `LENS_PDR` layer or making new captures with a custom decoder.
 
-### Frame layout from the firmware parser (2026 addendum)
+### Frame layout from a reference parser (2026 addendum)
 
-The lens model of the a6000 emulator decodes frames from av-cam's own parser
-(`436B61D8`, 3.21):
+The lens model of the A6000 emulator decodes frames with the parser documented on the
+**ILCE-5000, firmware 1.10** (`436B61D8`). That model was ported into the A6000 machine,
+but a lens was not re-checked on an A6000 and the address was not re-found in 3.21.
 
 ```
 0xF0 | u16 length LE | type | b4 | blocks | u16 sum LE | 0x55
@@ -146,17 +147,18 @@ The lens model of the a6000 emulator decodes frames from av-cam's own parser
   trailing field CRC16).
 - `type & 7 == 2` is a body request; it is answered with one type-2 frame carrying one
   block per requested id, in order, each padded to that block's fixed length.
-- Block ids have fixed request/reply lengths from a table in av-cam (`0x43ED86E0`);
-  the body accepts a lens after the startup blocks `01 07 08 09 0a 0b 0d 10`.
+- Block ids have fixed request/reply lengths from a table at `0x43ED86E0` in the
+  reference build; on the **a5000** the body accepts a lens after the startup blocks
+  `01 07 08 09 0a 0b 0d 10`.
 - The handshake is on P5.4 (body "H1") and P2.11 ("H2"), echoed on P0.5 / P2.10; the
   data phase is UART1 at 750 kbaud, moved by the memory DMA at `0xF0102000`.
 
 This is a second reading of the same wire format — from disassembly, not from captures
-(`[E/S]` in [17](17-emulator-and-isp.md)). It is internally consistent but has not been
-checked against a capture; verify one frame byte by byte before building a lens
-emulator. The same model explains why the emulator never sees the periodic type-1
-blocks 5/6: av-cam's AE control/apply job is not scheduled there, so aperture and focal
-length are never requested.
+(`[E/S]` in [17](17-emulator-and-isp.md)). It is internally consistent, but it has not
+been checked against a capture and its addresses are 1.10, not 3.21; verify one frame
+byte by byte before building a lens emulator. The same model explains why the emulator
+never sees the periodic type-1 blocks 5/6: av-cam's AE control/apply job is not scheduled
+there, so aperture and focal length are never requested.
 
 ## 4. Manual lens (no electronics): what is required, what is possible
 
