@@ -226,6 +226,14 @@ unlocks exposure, metadata and sometimes stabilisation — but AF still cannot w
 because nothing can move the focus group (unless the adapter itself drives a motor, as
 EF→E adapters do).
 
-**Conclusion: focus confirmation with a fully manual lens cannot be enabled by any
-setting or firmware patch.** It requires a closed AF loop, which requires a lens with a
-motor and a protocol. The practical substitute is Focus Peaking plus the magnifier.
+**Conclusion: a passive manual lens cannot get focus confirmation from any setting.**
+It requires a closed AF loop. A firmware-only emulation is not achieved by the lens
+capability flags alone: on 2026-12-04 a patched `libObj.so` (AF possible, AF-C,
+contrast-AF and phase-shift support forced to "supported") was booted in the 3.21
+QEMU machine with `lens=ekit`; the guest `libObj.so` md5 matched the patched file, but
+the Focus Mode tile stayed **MF** and did not open AF-S/AF-C. The remaining gate is in
+`av-cam` (lens state / AF start) or the view layer, not in `libObj`'s capability flags.
+The practical substitute without a motor is still Focus Peaking plus the magnifier.
+
+The experiment is kept as `tools/patch_focus_confirm.py`; it is a negative result, not
+a working mod.
