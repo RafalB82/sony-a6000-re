@@ -111,15 +111,15 @@ sources:
     name: "ivica00/bionz-x-research (BIONZ X/XR emulation + mods; A6000 is an external receipt from voxivoid/Kagander)"
     url: "https://github.com/ivica00/bionz-x-research"
     used_for: ["sony-a6000 QEMU machine", "A6000 ISP register map", "menu injection and RAM-only mods", "DFE/P2S and SA/ZIMA contracts", "E-mount HLE model"]
-    note: "docs and look kit MIT, emulator GPL-2.0-or-later; every claim carries an evidence label; no CXD90045 claim. See docs/en/17."
+    note: "machine code GPL-2.0-or-later; upstream documentation CC BY 4.0 (mirrored look-kit README says MIT); evidence label per claim; no CXD90045 claim. See docs/en/17."
 
   - id: voxivoid-a6000-qemu
     grade: B
     kind: project
     name: "voxivoid/a6000-qemu (commit 62cf3bc, QEMU 10.1.0)"
     url: "https://github.com/voxivoid/a6000-qemu"
-    used_for: ["ILCE-6000 machine source", "ISP map and look kit", "factory-style NAND provisioning"]
-    note: "fork of Oein/a5000-emulator (base 6ad36bd); firmware and NAND dumps are local-only"
+    used_for: ["ILCE-6000 machine source", "ISP map with raw snapshots/accessor tables", "look kit", "factory-style NAND provisioning"]
+    note: "fork of Oein/a5000-emulator (base 6ad36bd); docs CC BY 4.0; docs/reference is ILCE-5000 firmware 1.10, not A6000-verified, addresses wrong for 3.21; firmware and NAND dumps are local-only"
 
   - id: kagander-a6k-emulator
     grade: B

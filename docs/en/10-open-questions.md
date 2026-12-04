@@ -21,10 +21,12 @@
    (binning, line-skipping, alternative windows). This is the one place such modes
    could live.
 7. **Command IDs of the E-mount lens protocol** — needed to build a lens emulator.
-   **Partly answered** by the lens model of the a6000 emulator: frame layout
-   (`F0 | u16 len | type | b4 | blocks | u16 sum | 55`), the block-length table in
-   av-cam (`0x43ED86E0`), the handshake pins and the 750 kbaud UART path are
-   documented. Still missing: the request/response meanings beyond the startup
+   **Partly answered from a reference body:** a note for the **ILCE-5000 (same SoC,
+   firmware 1.10)** documents the frame layout
+   (`F0 | u16 len | type | b4 | blocks | u16 sum | 55`), the block-length table
+   (`0x43ED86E0`, 1.10), the handshake pins and the 750 kbaud UART path; its lens model
+   was ported into the A6000 machine but not re-checked there. The addresses were not
+   re-found in 3.21. Still missing: the request/response meanings beyond the startup
    blocks `01 07 08 09 0a 0b 0d 10`, the periodic type-1 blocks 5/6 that carry
    aperture and focal length, and the 1.5 Mbaud switch ([17](17-emulator-and-isp.md)).
 8. **Emulating the A6000 in QEMU** so that firmware experiments need no hardware.

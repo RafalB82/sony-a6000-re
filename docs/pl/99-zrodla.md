@@ -31,10 +31,12 @@ zweryfikowany), **B** = wtórne, ale staranne, **C** = opis społeczności,
 - **`ivica00/bionz-x-research`** — clean-room emulacja i mody BIONZ X/XR. Materiał A6000
   (`emulators/a6000/`, `docs/a6000/`, `mods/a6000/`) to **receipt zewnętrzny** od
   `voxivoid` i `Kagander`, z etykietami dowodu per twierdzenie i SHA-256 wejść.
-  Dokumentacja i look kit MIT, emulator GPL-2.0-or-later; zero twierdzeń o CXD90045.
-  Patrz [17](17-emulator-i-isp.md).
+  Kod maszyny GPL-2.0-or-later; dokumentacja upstreamu CC BY 4.0 (README look kitu
+  w mirrorze mówi MIT); zero twierdzeń o CXD90045. Patrz [17](17-emulator-i-isp.md).
 - **`voxivoid/a6000-qemu`** (commit `62cf3bc`) — maszyna QEMU ILCE-6000, mapa rejestrów
-  ISP i look kit `/dev/mem`; fork emulatora a5000 Oeina.
+  ISP **z surowymi zrzutami i tabelami accessorów** oraz look kit `/dev/mem`; fork
+  emulatora a5000 Oeina. Jego `docs/reference/` to notatki **ILCE-5000 1.10**, wprost
+  niezweryfikowane na A6000, z adresami firmware dla 1.10.
 - **`Kagander/a6k-emulator`** — tarcza sterująca, czujnik oka, przerwania pinów, model
   DFE, długość sub-listy GPU, symulowany still capture i głośnik; fork voxivoida.
 - **`Oein/a5000-emulator`** — bazowe modele urządzeń (SMAPH/P3D, pre-routing przerwań,

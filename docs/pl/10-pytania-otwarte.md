@@ -18,10 +18,12 @@
 6. **Czy bloki `SSG`/`DFECAM` DFE nie odsłaniają nieużywanych trybów odczytu matrycy**
    (binning, line-skipping, inne okna). To jedyne miejsce, gdzie takie tryby mogłyby być.
 7. **ID komend protokołu E-mount** — potrzebne do zbudowania emulatora obiektywu.
-   **Częściowo odpowiedziane** przez model obiektywu w emulatorze a6000: layout ramki
-   (`F0 | u16 len | type | b4 | blocks | u16 sum | 55`), tabela długości bloków w
-   av-cam (`0x43ED86E0`), piny handshake'u i ścieżka UART 750 kbaud są udokumentowane.
-   Brakuje nadal: znaczeń żądań/odpowiedzi poza blokami startowymi
+   **Częściowo odpowiedziane z ciała referencyjnego:** notatka dla **ILCE-5000 (ten sam
+   SoC, firmware 1.10)** dokumentuje layout ramki
+   (`F0 | u16 len | type | b4 | blocks | u16 sum | 55`), tabelę długości bloków
+   (`0x43ED86E0`, 1.10), piny handshake'u i ścieżkę UART 750 kbaud; jej model obiektywu
+   portowano do maszyny A6000, ale nie sprawdzono go tam ponownie. Adresów nie
+   odnaleziono w 3.21. Brakuje nadal: znaczeń żądań/odpowiedzi poza blokami startowymi
    `01 07 08 09 0a 0b 0d 10`, periodycznych bloków type-1 5/6 niosących aperture i
    ogniskową oraz przełączenia na 1,5 Mbaud ([17](17-emulator-i-isp.md)).
 8. **Emulacja A6000 w QEMU**, żeby eksperymenty z firmware nie wymagały sprzętu.
