@@ -28,6 +28,17 @@ source — treat as hypothesis.
 - **iFixit teardown, Sony a7R II** — `CXD4236-1GG` identification.
 - **`voxivoid/recipe-lab-sony-pmca`** — verified A6000 setting-ID map, with the
   disassembly method documented; single author but methodologically transparent.
+- **`ivica00/bionz-x-research`** — BIONZ X/XR clean-room emulation and mods. Its A6000
+  material (`emulators/a6000/`, `docs/a6000/`, `mods/a6000/`) is an **external receipt**
+  from `voxivoid` and `Kagander`, with per-claim evidence labels and SHA-256 of the
+  inputs. Docs and look kit MIT, emulator GPL-2.0-or-later; no CXD90045 claim. See
+  [17](17-emulator-and-isp.md).
+- **`voxivoid/a6000-qemu`** (commit `62cf3bc`) — the ILCE-6000 QEMU machine, the ISP
+  register map and the `/dev/mem` look kit; a fork of Oein's a5000 emulator.
+- **`Kagander/a6k-emulator`** — control dial, eye sensor, pin interrupts, DFE model,
+  GPU sub-list length, simulated still capture and speaker; fork of voxivoid's.
+- **`Oein/a5000-emulator`** — the base device models (SMAPH/P3D, interrupt
+  pre-routing, `im.elf` bring-up) the A6000 machine grew from.
 
 ## C — community
 
@@ -53,6 +64,7 @@ source — treat as hypothesis.
 | Service manuals (LEVEL 2 / LEVEL 3) | iFixit document archive, photo-parts.com.ua |
 | PlayMemories APKs | `archive.org/download/sony-playmemories-camera-apps` |
 | E-mount logic-analyser dumps | `github.com/Entropy512/sigrok-dumps`, `lens_mounts/sony_emount/` |
+| ILCE-6000 emulator inputs (updater, optional NAND dump) | updater from Sony support; the emulator builds a NAND from it alone (`mknand_synth.py`); a dump is personal and is never committed |
 | OpenMemories project site | `openmemories.github.io`, `openmemories.readthedocs.io` |
 
 ## Hashes of the files this work was based on
@@ -69,6 +81,10 @@ dfe/dfe.bin (from the unpacked tree)
 
 Update_ILCE6300V201.exe
   8c850f7d5cf6b6717f2e99ca6c7ff38ecbc59745ec0ebdea1833b63f9b76d1d1
+
+Update_ILCE6000V321.exe (same 3.21 release, .exe wrapper — independent cross-check)
+  0c3e61b03daafa469f4dfcb04decf0983088e609d7c32a29f356dab57ce45d57
+  → FirmwareData_ILCE6000V321.dat is 29aef21a…892f, as above
 ```
 
 These hashes let anyone confirm they are looking at the same inputs.

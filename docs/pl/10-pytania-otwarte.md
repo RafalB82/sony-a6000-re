@@ -12,13 +12,23 @@
 3. **Którego wariantu enkodera AVC używa A6000** (`performance` / `quality` /
    `performance_plus`) i czy pozostałe poprawiają jakość obrazu.
 4. **Jak odczytać bufor logów DFE** (`0x0102D000`) od strony SoC — dałoby wgląd w
-   inicjalizację matrycy na żywo.
+   inicjalizację matrycy na żywo. Nadal otwarte: narzędzie logu jądra w emulatorze
+   a6000 czyta własny klog ring Sony, nie ten bufor ([17](17-emulator-i-isp.md)).
 5. **Co robi pozostałe ~16 000 właściwości.**
 6. **Czy bloki `SSG`/`DFECAM` DFE nie odsłaniają nieużywanych trybów odczytu matrycy**
    (binning, line-skipping, inne okna). To jedyne miejsce, gdzie takie tryby mogłyby być.
 7. **ID komend protokołu E-mount** — potrzebne do zbudowania emulatora obiektywu.
-8. **Emulacja A6000 w QEMU**, żeby eksperymenty z firmware nie wymagały sprzętu
-   (fork ma1co emuluje już pięć innych modeli).
+   **Częściowo odpowiedziane** przez model obiektywu w emulatorze a6000: layout ramki
+   (`F0 | u16 len | type | b4 | blocks | u16 sum | 55`), tabela długości bloków w
+   av-cam (`0x43ED86E0`), piny handshake'u i ścieżka UART 750 kbaud są udokumentowane.
+   Brakuje nadal: znaczeń żądań/odpowiedzi poza blokami startowymi
+   `01 07 08 09 0a 0b 0d 10`, periodycznych bloków type-1 5/6 niosących aperture i
+   ogniskową oraz przełączenia na 1,5 Mbaud ([17](17-emulator-i-isp.md)).
+8. **Emulacja A6000 w QEMU**, żeby eksperymenty z firmware nie wymagały sprzętu.
+   **Zamknięte w 2026, nie przez nas:** maszyna `sony-a6000` bootuje oficjalne 3.21 ze
+   zrzutu albo z NAND zbudowanego z samego updatera, z UI, MENU, tarczą, SD, HDMI,
+   Wi-Fi, NFC, USB i głośnikiem. Brak modelu sensora/ISP, więc capture jest symulowany;
+   patrz [17](17-emulator-i-isp.md) i [09](09-prior-art.md) §8.
 
 ## 2. Zastosowana metodyka
 
@@ -43,7 +53,8 @@ zamiast ufać tabeli; każdą tezę oznaczać jako zweryfikowaną, wywnioskowan�
   „zaimplementowane i publicznie opisane", a nie „sprawdzone przez autora".
 - Nie wgrano zmodyfikowanego firmware.
 - Nie przechwycono ani nie odtworzono protokołu obiektywu.
-- Nie próbowano emulacji.
+- Nie próbowano tu emulacji. Działająca maszyna A6000 istnieje od 2026
+  ([17](17-emulator-i-isp.md)); napisali ją inni i nie modeluje sensora ani ISP.
 
 ## 4. Twierdzenia korygowane w trakcie pracy
 
@@ -58,7 +69,9 @@ Zapisane, żeby czytelnik mógł skalibrować zaufanie:
 
 ## 5. Jeśli chcesz kontynuować
 
-Sugerowana kolejność, od najtańszego, wszystko wymaga aparatu i naładowanego akumulatora:
+Sugerowana kolejność, od najtańszego, wszystko wymaga aparatu i naładowanego
+akumulatora. Na co tylko emulator potrafi odpowiedzieć, odpowiedz tam najpierw —
+offline, darmowo i odwracalnie ([17](17-emulator-i-isp.md)):
 
 1. Zainstalować OpenMemories-Tweak, włączyć Wi-Fi + telnet, potwierdzić root shell.
 2. `bk.elf w 0x01070a47 00` (lub odpowiednik w Tweak) dla clean HDMI — odwracalne.
