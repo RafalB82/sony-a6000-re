@@ -41,6 +41,11 @@ source — treat as hypothesis.
   GPU sub-list length, simulated still capture and speaker; fork of voxivoid's.
 - **`Oein/a5000-emulator`** — the base device models (SMAPH/P3D, interrupt
   pre-routing, `im.elf` bring-up) the A6000 machine grew from.
+- **`nicolvus/a6000-fw-decomp`** — the CFW line 3.93–4.23 (WBI, film, video) and the
+  second emulator lane: a GUI harness for `im.elf` 3.21 and a full 4.x/WBI machine built
+  on `a6k-emulator`. One camera, Spanish reports with `MEDIDO`/`VERIFICADO`/`INFERENCIA`
+  labels; its own code and docs are MIT, Sony firmware is not included. See
+  [18](18-cfw-wbi-film-video.md).
 
 ## C — community
 

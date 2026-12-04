@@ -74,7 +74,7 @@ it has not.
 
 [`nicolvus/a6000-fw-decomp`](https://github.com/nicolvus/a6000-fw-decomp) is the only
 public project known to have put a modified image on an A6000 and reported the result.
-Spanish-language reports (542 of them, labelled `MEDIDO`/`INFERENCIA`/`NO VERIFICADO`),
+Hundreds of Spanish-language reports (labelled `MEDIDO`/`INFERENCIA`/`NO VERIFICADO`),
 a bilingual wiki, and firmware `.dat` packages in GitHub releases.
 
 | Achievement | Detail | Our assessment |
@@ -82,12 +82,16 @@ a bilingual wiki, and firmware `.dat` packages in GitHub releases.
 | **Modified `darwin_core.bin` works** | 2 bytes at `0x1fe6a` (`28 46` → `0a e0`) make the mechanism gate always return 0, so the mechanical shutter is never driven. Confirmed on a real camera: silent shot, no error | consistent with our [03](03-integrity-and-flashing.md) — no signatures, only CRC32 |
 | **`nflasha3` recompressed** | Their 3.25 bricked the camera; cause found offline (TPZL sector residue + wrong record geometry) and fixed in 3.25c | the single most useful thing in the repo: the decompressor's format constraints |
 | **SWD recovery** | Bricked camera recovered by forcing one CPU register during boot; the factory updater then installed official 3.26 | see [11-swd-recovery.md](11-swd-recovery.md) |
-| **Electronic shutter** | A menu selector was added to BIONZ; as of 2026-11-04 it switches inside BIONZ but the value never reaches Darwin | **not working** — do not take it as done |
+| **Electronic shutter** | Works since **3.30** (inline `pkt[0x0e]` + Darwin gate); the exposure was calibrated in firmware **3.77** | **works**, on one camera; calibration supersedes the earlier r5 fit — see [18](18-cfw-wbi-film-video.md) |
+| **CFW series and WBI** | 3.93 (one build per feature) through 4.23; 4.11/4.12 carry a sealed warm-boot image and resume from it; a downgrade needs `--reflash` or a `dat4` write | new territory: nothing comparable exists for this body |
+| **Video under CFW** | FILM-PB-1: clips record and play on a PC, the camera answers "Cannot display"; 6000×4000 open gate is ruled out (sensor 14.98 Hz) | **open**, likely the PAL/NTSC selector that the menu does not expose |
 | **Legal** | They publish Sony `.dat` (213 MB each) with an explicit note that they hold no licence | redistribution risk is theirs, not ours |
 
 Also worth knowing: their E25-10 measured row-by-row exposure without the rear curtain
 (`T + ~7 ms + 15.2 µs × row`, readout ≈ 61 ms), which bounds what "silent shutter"
-actually buys on this sensor.
+actually buys on this sensor. The production calibration in 3.77 refits the `r5` constant
+to `E = 17.135 µs · n + 564 µs` — see [15](15-exposure-and-uniformity.md) and
+[18](18-cfw-wbi-film-video.md).
 
 ## 7. Claims that turned out to be wrong
 
@@ -103,13 +107,13 @@ actually buys on this sensor.
 An external receipt inside [`ivica00/bionz-x-research`](https://github.com/ivica00/bionz-x-research):
 [`voxivoid/a6000-qemu`](https://github.com/voxivoid/a6000-qemu) (a fork of Oein's
 a5000 emulator) and [`Kagander/a6k-emulator`](https://github.com/Kagander/a6k-emulator)
-produce the first public `sony-a6000` QEMU machine and a map of the A6000 ISP measured
-on a real camera. It is a mirror of their work, not a6400 (CXD90045) research, and it
+produce a public `sony-a6000` QEMU machine — the first we know of — and a map of the
+A6000 ISP measured on a real camera. It is a mirror of their work, not a6400 (CXD90045) research, and it
 makes no CXD90045 claim. Details and addresses: [17](17-emulator-and-isp.md).
 
 | Achievement | Detail | Our assessment |
 |---|---|---|
-| **`sony-a6000` QEMU machine** | boots official 3.21 unchanged, two-stage with Sony's own NAND stack, from a dump **or** from a NAND built from the updater alone; UI, MENU, dial and wheel, SD, HDMI, Wi-Fi, NFC, USB, speaker, simulated still capture + Playback | first public A6000 emulation; closes our open question 8. No sensor/ISP model, so capture is simulated and the ARW holds no picture |
+| **`sony-a6000` QEMU machine** | boots official 3.21 unchanged, two-stage with Sony's own NAND stack, from a dump **or** from a NAND built from the updater alone; UI, MENU, dial and wheel, SD, HDMI, Wi-Fi, NFC, USB, speaker, simulated still capture + Playback | the first public stock-3.21 A6000 emulation we know of; closes our open question 8. No sensor/ISP model, so capture is simulated and the ARW holds no picture |
 | **ISP map** | CamCore CC at `0xF3200000`; gamma `0xF3215300`, Q10 matrix `0xF321550C`, saturation gains, sharpness and WB gains verified on the camera; DRO found as a separate block `0xF3040000` | genuine new hardware facts for this body; see [17](17-emulator-and-isp.md) |
 | **Mods, RAM-only** | rows inside Sony's own MENU (Setup page 6), Look (LogC3 / S-Log2 / B&W / Classic Chrome), PhotonBin 6MP RAW binning | first native-looking mods on an A6000; firmware 3.21 only, nothing written to flash, power cycle restores stock |
 | **Mods survey** | each a6400 mod checked against the A6000 | confirms that 4K, touch menu and Silent Shutter are hardware limits, not missing firmware |

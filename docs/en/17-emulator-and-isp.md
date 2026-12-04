@@ -64,6 +64,23 @@ hand-off to PA `0x80000000`, `Backup.bin` to the PA in its header, boot mode
 Guest time needs `-icount shift=0,sleep=on` (16/16 runs reached the UI with it, 1/6
 without).
 
+### A second A6000 emulator lane (2026-12)
+
+A separate project in `nicolvus/a6000-fw-decomp` is built **on the same `a6k-emulator`
+lineage** and is not a stock-3.21 machine:
+
+- **GUI harness** — QEMU boots `im.elf` 3.21 and draws the real UI (`libObj.so` 17.4 MB,
+  `viewUnified2..8.so`, `.uxc/.uxb/.xdb`, WindowServer/ViewSystem → `/dev/fb0`) with the
+  A6000 keypad. It has no sensor/ISP model; it is the bench where the Picture Profile,
+  Film, Extra Fine and ISO builds were developed.
+- **Full machine** (`scripts/emu/completa.py`) — adds the BIS ladder, WBI sealing and
+  resume, the `ssboot` compressor, USB `.dat` install with PMCA, Darwin FM3 and
+  `mknand_synth`; it runs CFW 4.x images and reproduces the CAM-418 shutdown chain.
+
+So "first public A6000 emulation" ([09](09-prior-art.md) §8) holds for the **stock 3.21**
+machine; the 4.x/WBI lane is later, maintained by nicolvus, and its evidence and limits
+are in [18](18-cfw-wbi-film-video.md) §7.
+
 ### What a synthetic NAND lacks
 
 The updater carries no per-unit data: protected `Backup.bin` calibration props
@@ -169,8 +186,10 @@ stay unreported. Whether the same block lengths hold on the A6000 was not checke
 
 ## 5. Boundaries
 
-- **3.21 only.** Every address is for that build; 3.25/3.30 (our docs 12–14) are not
-  covered, and the mods survive only until power-off (no SD auto-boot for the A6000).
+- **This lane is 3.21 only.** Every address here is for that build; 3.25/3.30 (our docs
+  12–14) are not covered, and the mods survive only until power-off (no SD auto-boot for
+  the A6000). The separate 4.x/WBI machine is another project ([18](18-cfw-wbi-film-video.md))
+  and does not extend any claim in this document.
 - **No sensor, ISP or capture hardware model.** The ISP map is measured on the camera,
   not emulated; still capture is a simulation and its ARW holds no picture.
 - **No `sabin` execution.** The SA cores are HLE models with a ZIMA command hook.
@@ -218,3 +237,5 @@ firmware, which is what makes the [C] addresses above usable here.
 - `Oein/a5000-emulator` base commit `6ad36bd` — the device models the machine grew from.
 - `ma1co/OpenMemories-Tweak` and `ma1co/Sony-PMCA-RE` — root shell on the camera and
   the USB backend used by the emulator.
+- `nicolvus/a6000-fw-decomp` — the second lane: GUI harness and the full 4.x/WBI machine
+  ([18](18-cfw-wbi-film-video.md)).

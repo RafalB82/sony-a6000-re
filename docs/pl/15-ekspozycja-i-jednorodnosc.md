@@ -137,3 +137,23 @@ Raporty: [E25-10](https://github.com/nicolvus/a6000-fw-decomp/blob/main/docs/cap
 [E25-18](https://github.com/nicolvus/a6000-fw-decomp/blob/main/docs/capture/e25-18-integracion-silent-todas-velocidades.md) (C3-B),
 [T046/T047](https://github.com/nicolvus/a6000-fw-decomp/blob/main/docs/capture/e25-19-verificacion-fisica-exposicion-larga.md) (prawo `r5`, sprawdzenie predykcji),
 [wiki 6](https://github.com/nicolvus/a6000-fw-decomp/wiki/6-Capa-2-exposicion-uniforme) (przepis warstwy 2).
+
+## 8. Kalibracja 3.77 w firmware (2026-11)
+
+Prawo `r5` z §2 to **wcześniejsze dopasowanie**, zmierzone przez patch RAM po stronie PC.
+Firmware 3.77 przenosi ten sam patch do `av-cam` (hook `0x438c82fe`, `ShutMode 0` + `r5`
+z Tv) i dopasowuje stałą względem zamówionych linii przy ISO 100/800:
+
+```
+E = 17,135 µs · n + 564 µs        r5 = 4252 − T / 17,135
+```
+
+Walidacja (stosunek Silent/mechaniczny): 1/1250 → 1,10; 1/500 → 1,00; 1/250 → 0,93;
+1/100 → 1,09; 1/50 → 1,00. Podłoga to ≈ **0,58 ms** (jedna linia): 1/2000 i 1/4000 nie
+zejdą niżej (+0,5…+1,3 EV), a od ~1/1600 kadr się prześwietla.
+
+Nie zmienia się fizyka z §1. To dwie różne wielkości w praktyce: **15,2 µs/wiersz** to
+zmierzony gradient odczytu rolling (przy 4243 liniach ≈61–64 ms odczytu);
+**17,135 µs·n + 564 µs** to odwzorowanie zamówionej liczby linii na ekspozycję efektywną
+w buildzie 3.77. Pierwszej używać do geometrii rolling shutter, drugiej do mapowania `r5`.
+Szczegóły: [18](18-cfw-wbi-film-wideo.md) §4, R87.
