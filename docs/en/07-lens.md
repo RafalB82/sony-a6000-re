@@ -245,3 +245,50 @@ lens as manual.
 
 The experiment is kept as `tools/patch_focus_confirm.py`; it is a negative result, not
 a working mod.
+
+## 5. The AF gate inside `av-cam` (2026-12-04)
+
+Static work on `av-cam.bin` 3.21 (`ORIL`, link base `0x43541000`) found the gate
+that `libObj` does not contain: the contrast-AF scan refuses a lens it does not
+recognise.
+
+| Address (link / runtime) | Role | Evidence |
+|---|---|---|
+| `0x435454b2` / `0x835454b2` | function from `lc_AF_Scan.cpp` that computes the scan window and rejects an unpermitted lens (`"this lens is not permitted"`) | `[S]` |
+| `0x435459a4` | `bl 0x43ae72da`: accepts the lens when a `u16` field at `lensInfo+43` equals `0x8019` (offset from the a5000 1.10 RE, not re-verified on 3.21) | `[S]` `[?]` |
+| `0x435459aa` | `bl 0x43adaaac`: otherwise the lens type must be **4** | `[S]` |
+| `0x43adaaac` | `is-lens-type-4`, returns 1 only when `0x436e948c() == 4`; 12 call sites, all in the LC/AF range | `[S]` |
+| `0x436e948c` | lens-type getter; the E-mount path returns `lens_obj[0x4e] & 0xf` | `[S]` |
+
+With `lens=ekit` the camera reports **lens type 0**:
+`adjstctl.elf 0x0404 0x00a7` (`C_LM_LENS_TYPE`) returns `0x00`, and
+`0x0404 0x00ca` (`S_LC_GET_ALENS_INFO`) returns `ff ff ff ff 00 00 00 00`.
+The object behind the getter (reached through `0x44020e94` → `0x43e8110c`) has
+`+0x4e = 0`, consistent with the zero-filled lens descriptor.
+
+Runtime patches were applied through the QEMU gdbstub (the image is mirrored, so
+the same code is writable at `0x8…`):
+
+- `0x43adaaac` → `movs r0,#1; bx lr`,
+- `0x436e948c` → `movs r0,#4; bx lr`,
+- the lens-object byte `+0x4e` → `4`.
+
+None unlocked the Fn-menu **Focus Mode** tile: it still showed `MF`, and the centre
+button produced the UI dialog **"Invalid because lens not attached. Attach the lens
+correctly."** Writing the object byte did not change `C_LM_LENS_TYPE` either, so the
+command and the view read another copy of the lens state.
+
+`S_LENS_END` (`0x0404 0x0019`) returns `res 0x01`; `S_LENS_INI`
+(`0x0404 0x0018`) returns `res 0x88` (failure), so the lens subsystem cannot be
+re-initialised on the fly in the emulator to re-run classification.
+
+**Interpretation.** The AF-engine gate is real and located, but it is not the first
+gate for the UI. `av-cam` reports the mount/lens state to `libObj`, and that state
+still says "no usable lens" because the emulated descriptor is zero-filled: the
+mount module classifies a lens only after its information blocks (7, 8, 9, …)
+arrive, and the type nibble is derived from that data. Forcing the AF predicate
+changes nothing visible until a descriptor makes the camera report a lens. The next
+experiment is therefore on the descriptor side: make the emulator's lens model
+return a non-zero block 7/8 that yields type 4, or capture a real lens's blocks. If
+a type-4 descriptor makes the UI offer AF-S/AF-C, the firmware patch has to
+synthesise that descriptor (or its type field) after mount — not patch `libObj`.

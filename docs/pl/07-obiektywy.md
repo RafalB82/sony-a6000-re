@@ -246,3 +246,50 @@ jako manualny.
 
 Eksperyment leży w `tools/patch_focus_confirm.py`; to wynik negatywny, nie działający
 mod.
+
+## 5. Bramka AF wewnątrz `av-cam` (2026-12-04)
+
+Praca statyczna na `av-cam.bin` 3.21 (`ORIL`, baza linkowania `0x43541000`) znalazła
+bramkę, której nie ma w `libObj`: skan kontrastowego AF odmawia obiektywowi, którego
+nie rozpoznaje.
+
+| Adres (link / runtime) | Rola | Dowód |
+|---|---|---|
+| `0x435454b2` / `0x835454b2` | funkcja z `lc_AF_Scan.cpp`, liczy okno skanu i odrzuca niedozwolony obiektyw (`"this lens is not permitted"`) | `[S]` |
+| `0x435459a4` | `bl 0x43ae72da`: przyjmuje obiektyw, gdy pole `u16` pod `lensInfo+43` równa się `0x8019` (offset z RE a5000 1.10, nie sprawdzony ponownie na 3.21) | `[S]` `[?]` |
+| `0x435459aa` | `bl 0x43adaaac`: w przeciwnym razie typ obiektywu musi być **4** | `[S]` |
+| `0x43adaaac` | `is-lens-type-4`, zwraca 1 tylko gdy `0x436e948c() == 4`; 12 miejsc wywołania, wszystkie w obszarze LC/AF | `[S]` |
+| `0x436e948c` | getter typu obiektywu; ścieżka E-mount zwraca `lens_obj[0x4e] & 0xf` | `[S]` |
+
+Z `lens=ekit` aparat raportuje **typ obiektywu 0**:
+`adjstctl.elf 0x0404 0x00a7` (`C_LM_LENS_TYPE`) zwraca `0x00`, a
+`0x0404 0x00ca` (`S_LC_GET_ALENS_INFO`) zwraca `ff ff ff ff 00 00 00 00`.
+Obiekt za getterem (osiągany przez `0x44020e94` → `0x43e8110c`) ma `+0x4e = 0`,
+co zgadza się z wyzerowanym deskryptorem obiektywu.
+
+Patche runtime zostały nałożone przez gdbstub QEMU (obraz jest zmirrorowany, więc ten
+sam kod jest zapisywalny pod `0x8…`):
+
+- `0x43adaaac` → `movs r0,#1; bx lr`,
+- `0x436e948c` → `movs r0,#4; bx lr`,
+- bajt obiektu obiektywu `+0x4e` → `4`.
+
+Żaden nie odblokował kafelka **Focus Mode** w menu Fn: nadal pokazywał `MF`, a
+przycisk centralny wywołał dialog UI **„Invalid because lens not attached. Attach the
+lens correctly.”** Zapis bajtu obiektu nie zmienił też `C_LM_LENS_TYPE`, więc komenda
+i widok czytają inną kopię stanu obiektywu.
+
+`S_LENS_END` (`0x0404 0x0019`) zwraca `res 0x01`; `S_LENS_INI`
+(`0x0404 0x0018`) zwraca `res 0x88` (błąd), więc w emulatorze nie da się
+reinicializować podsystemu obiektywu w locie, żeby powtórzyć klasyfikację.
+
+**Interpretacja.** Bramka silnika AF jest realna i zlokalizowana, ale nie jest pierwszą
+bramką dla UI. `av-cam` raportuje stan mocowania/obiektywu do `libObj`, a ten nadal
+mówi „brak użytecznego obiektywu”, bo deskryptor w emulatorze jest wyzerowany: moduł
+mocowania klasyfikuje obiektyw dopiero po odebraniu bloków informacyjnych (7, 8, 9, …),
+a typ jest z nich wyprowadzany. Wymuszenie predykatu AF nic nie zmienia, dopóki
+deskryptor nie sprawi, że aparat zaraportuje obiektyw. Następny eksperyment jest więc
+po stronie deskryptora: zmusić model obiektywu w emulatorze do zwrócenia niezerowego
+bloku 7/8 dającego typ 4 albo zebrać bloki z prawdziwego obiektywu. Jeżeli deskryptor
+typu 4 sprawi, że UI zaproponuje AF-S/AF-C, patch firmware musi zsyntetyzować ten
+deskryptor (albo jego pole typu) po zamontowaniu — a nie łatać `libObj`.
