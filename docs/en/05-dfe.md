@@ -135,3 +135,23 @@ readout windows — they are here, not in `av-cam.bin` and not in `sabin/`.
 
 The file is also unusually approachable: 64 KiB, plain ARM, no compression, and a
 simple interrupt model.
+
+## 8. The SoC side of the DFE link (2026 addendum)
+
+§2–§3 above are the DFE's own view (ARM MCU at `0x01000000`). The other end — how
+`av-cam` talks to it — was fixed by fitting the a6000 emulator to av-cam 3.21:
+
+| Item | Value |
+|---|---|
+| Interrupt | registered on **GIC 136** (IRQ table `0x43FD5E30`); ISR `436CF279` |
+| Pending source | read and written back at **`0xFC01FF00`** |
+| Sources 0/1 | the P2S units DFE0/DFE1 at `0xFC088000` / `0xFC089000` |
+| Sources 2–13 | dispatched by the ISR, not driven by any model |
+| Sync generators | poll bit 0 of `+0x10` at `0xFC0A1100…` and `0xFC099100`; log "Last frame is not started" while it reads 1 |
+
+The register addresses are av-cam's (`[S]`); the edge/ack behaviour is the emulator's
+model, and one assumption is marked as a hypothesis there: the sync-generator start bit
+clears at the next 33.367 ms frame boundary. This pairs with §2's DFE register map —
+but to watch sensor initialisation from the SoC side one still needs to read the DFE
+log buffer at `0x0102D000`, which neither the emulator nor this repository can do.
+Details: [17](17-emulator-and-isp.md).

@@ -68,7 +68,7 @@ it has not.
 | `/usr/scenario` plug-ins (35 `.so` + `scenario.elf`) | zero published work |
 | `BKID_*` name → numeric ID table (1058 names exist in the binaries) | no public mapping |
 | `dfe.bin` analysis | none before this work |
-| Emulating the A6000 in QEMU | not done (other models are) |
+| Emulating the A6000 in QEMU | **done in 2026, not by us** — see §8 |
 
 ## 6. nicolvus/a6000-fw-decomp (2026) — the last mile, walked once
 
@@ -97,3 +97,22 @@ actually buys on this sensor.
   with partition size, its "trailing 187.47 MB" is wrong, and it calls CXD90014 a
   Qualcomm part. Useful as a checklist, not as a source of facts.
 - "A6300 has no DFE firmware" — incomplete: it has one, embedded in `av-cam.bin`.
+
+## 8. voxivoid / Kagander (2026) — emulator and camera-verified ISP work
+
+An external receipt inside [`ivica00/bionz-x-research`](https://github.com/ivica00/bionz-x-research):
+[`voxivoid/a6000-qemu`](https://github.com/voxivoid/a6000-qemu) (a fork of Oein's
+a5000 emulator) and [`Kagander/a6k-emulator`](https://github.com/Kagander/a6k-emulator)
+produce the first public `sony-a6000` QEMU machine and a map of the A6000 ISP measured
+on a real camera. It is a mirror of their work, not a6400 (CXD90045) research, and it
+makes no CXD90045 claim. Details and addresses: [17](17-emulator-and-isp.md).
+
+| Achievement | Detail | Our assessment |
+|---|---|---|
+| **`sony-a6000` QEMU machine** | boots official 3.21 unchanged, two-stage with Sony's own NAND stack, from a dump **or** from a NAND built from the updater alone; UI, MENU, dial and wheel, SD, HDMI, Wi-Fi, NFC, USB, speaker, simulated still capture + Playback | first public A6000 emulation; closes our open question 8. No sensor/ISP model, so capture is simulated and the ARW holds no picture |
+| **ISP map** | CamCore CC at `0xF3200000`; gamma `0xF3215300`, Q10 matrix `0xF321550C`, saturation gains, sharpness and WB gains verified on the camera; DRO found as a separate block `0xF3040000` | genuine new hardware facts for this body; see [17](17-emulator-and-isp.md) |
+| **Mods, RAM-only** | rows inside Sony's own MENU (Setup page 6), Look (LogC3 / S-Log2 / B&W / Classic Chrome), PhotonBin 6MP RAW binning | first native-looking mods on an A6000; firmware 3.21 only, nothing written to flash, power cycle restores stock |
+| **Mods survey** | each a6400 mod checked against the A6000 | confirms that 4K, touch menu and Silent Shutter are hardware limits, not missing firmware |
+
+Their boundary is worth stating plainly: 3.21 only, no `dfe.bin` analysis, no `sabin`
+execution, no flashing, and a NAND dump is never published (it holds personal data).

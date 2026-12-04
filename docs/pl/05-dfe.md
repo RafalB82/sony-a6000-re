@@ -136,3 +136,23 @@ odczytu — to właśnie tutaj, a nie w `av-cam.bin` ani w `sabin/`.
 
 Plik jest też wyjątkowo przystępny: 64 KiB, czysty ARM, bez kompresji, prosty model
 przerwań.
+
+## 8. Strona SoC łącza DFE (dopisek 2026)
+
+§2–§3 to widok samego DFE (MCU ARM pod `0x01000000`). Drugi koniec — jak `av-cam`
+rozmawia z DFE — ustalono, dopasowując emulator a6000 do av-cam 3.21:
+
+| Element | Wartość |
+|---|---|
+| Przerwanie | zarejestrowane na **GIC 136** (tablica IRQ `0x43FD5E30`); ISR `436CF279` |
+| Źródło pending | czytane i zapisywane zwrotnie pod **`0xFC01FF00`** |
+| Źródła 0/1 | jednostki P2S DFE0/DFE1 pod `0xFC088000` / `0xFC089000` |
+| Źródła 2–13 | obsługiwane przez ISR, nienapędzane przez żaden model |
+| Generatory synchronizacji | poll bitu 0 `+0x10` pod `0xFC0A1100…` i `0xFC099100`; log „Last frame is not started", gdy czyta 1 |
+
+Adresy rejestrów są av-cam (`[S]`); zachowanie zbocza/ack to model emulatora, a jedno
+założenie jest tam oznaczone jako hipoteza: bit startu generatora synchronizacji czyści
+się na następnej granicy ramki 33,367 ms. To pasuje do mapy rejestrów DFE z §2 — ale
+żeby oglądać inicjalizację matrycy od strony SoC, nadal trzeba czytać bufor logów DFE
+pod `0x0102D000`, czego ani emulator, ani to repozytorium nie potrafi.
+Szczegóły: [17](17-emulator-i-isp.md).

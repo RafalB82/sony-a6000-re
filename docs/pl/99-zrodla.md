@@ -28,6 +28,17 @@ zweryfikowany), **B** = wtórne, ale staranne, **C** = opis społeczności,
 - **iFixit, teardown a7R II** — identyfikacja `CXD4236-1GG`.
 - **`voxivoid/recipe-lab-sony-pmca`** — zweryfikowana mapa ID ustawień A6000, z opisaną
   metodą; jeden autor, ale metodyka przejrzysta.
+- **`ivica00/bionz-x-research`** — clean-room emulacja i mody BIONZ X/XR. Materiał A6000
+  (`emulators/a6000/`, `docs/a6000/`, `mods/a6000/`) to **receipt zewnętrzny** od
+  `voxivoid` i `Kagander`, z etykietami dowodu per twierdzenie i SHA-256 wejść.
+  Dokumentacja i look kit MIT, emulator GPL-2.0-or-later; zero twierdzeń o CXD90045.
+  Patrz [17](17-emulator-i-isp.md).
+- **`voxivoid/a6000-qemu`** (commit `62cf3bc`) — maszyna QEMU ILCE-6000, mapa rejestrów
+  ISP i look kit `/dev/mem`; fork emulatora a5000 Oeina.
+- **`Kagander/a6k-emulator`** — tarcza sterująca, czujnik oka, przerwania pinów, model
+  DFE, długość sub-listy GPU, symulowany still capture i głośnik; fork voxivoida.
+- **`Oein/a5000-emulator`** — bazowe modele urządzeń (SMAPH/P3D, pre-routing przerwań,
+  bring-up `im.elf`), z których maszyna A6000 wyrosła.
 
 ## C — społeczność
 
@@ -53,6 +64,7 @@ zweryfikowany), **B** = wtórne, ale staranne, **C** = opis społeczności,
 | Service manuale (LEVEL 2 / LEVEL 3) | archiwum iFixit, photo-parts.com.ua |
 | APKi PlayMemories | `archive.org/download/sony-playmemories-camera-apps` |
 | Dumpy E-mount z analizatora | `github.com/Entropy512/sigrok-dumps`, `lens_mounts/sony_emount/` |
+| Wejścia emulatora ILCE-6000 (updater, opcjonalny zrzut NAND) | updater ze wsparcia Sony; emulator buduje NAND z niego samego (`mknand_synth.py`); zrzut jest osobisty i nigdy nie trafia do repo |
 | Strona projektu OpenMemories | `openmemories.github.io`, `openmemories.readthedocs.io` |
 
 ## Skróty plików, na których pracowaliśmy
@@ -69,6 +81,10 @@ dfe/dfe.bin (z rozpakowanego drzewa)
 
 Update_ILCE6300V201.exe
   8c850f7d5cf6b6717f2e99ca6c7ff38ecbc59745ec0ebdea1833b63f9b76d1d1
+
+Update_ILCE6000V321.exe (to samo wydanie 3.21, wrapper .exe — niezależna kontrola)
+  0c3e61b03daafa469f4dfcb04decf0983088e609d7c32a29f356dab57ce45d57
+  → FirmwareData_ILCE6000V321.dat to 29aef21a…892f, jak wyżej
 ```
 
 Te skróty pozwalają potwierdzić, że patrzy się na te same dane wejściowe.

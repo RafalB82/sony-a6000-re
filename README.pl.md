@@ -37,6 +37,7 @@ Uporządkowana baza wiedzy o platformie ILCE-6000:
 | 14 | [Selektor EFCS/Electronic](docs/pl/14-selektor-efcs.md) | Dodana funkcja trybu migawki: od uceglenia do działającej migawki elektronicznej (3.30) i tablic EFCS w NVRAM |
 | 15 | [Ekspozycja i jednorodność](docs/pl/15-ekspozycja-i-jednorodnosc.md) | Co cicha migawka daje naprawdę: 7 ms, 15,2 µs/wiersz, odczyt 61 ms i poprawka w RAM |
 | 16 | [Serwisówka](docs/pl/16-serwisowka.md) | Mapa arkuszy, kule i złącza debugowania oraz jak realnie okablowana jest migawka |
+| 17 | [Emulator i ISP](docs/pl/17-emulator-i-isp.md) | Co dodają maszyna QEMU a6000 i mapa ISP zweryfikowana na aparacie, i gdzie się kończą |
 | — | [Źródła](docs/pl/99-zrodla.md) | Odnośniki z oceną wiarygodności |
 
 Surowsze, dłuższe notatki robocze (z których powstały oba zestawy) leżą w
@@ -57,11 +58,12 @@ Surowsze, dłuższe notatki robocze (z których powstały oba zestawy) leżą w
 | **4K na A6000 jest niemożliwe** — kodek Beaune (`CXD4236`) jest tylko na płycie A6300 | zweryfikowane — service manuale + firmware |
 | A6000 i A6300 mają **ten sam DFE** (`IC6200 = CXD90027GF`); różni się tylko generacja firmware (2014 vs 2015) | zweryfikowane — service manuale |
 | Potwierdzenie ostrości z manualnym obiektywem jest nieosiągalne: aparat uzależnia AF od komunikatu o zdolnościach (`NID_LENS_INFORMATION`) przysłanego przez obiektyw | zweryfikowane — stringi w `libObj.so` |
+| **A6000 startuje w QEMU** z samego oficjalnego updatera; gamma ISP, matryca kolorów, saturacja, ostrość i gainy WB zmierzone na prawdziwym egzemplarzu 3.21, plus mody RAM-only: menu, Look i RAW 6 MP | raportowane przez zewnętrznego kontrybutora, nie przez autora — patrz [17](docs/pl/17-emulator-i-isp.md) |
 
 ## Zawartość repozytorium
 
 ```
-docs/en/            dokumenty angielskie (01–16, 99)
+docs/en/            dokumenty angielskie (01–17, 99)
 docs/pl/            polskie tłumaczenia tego samego zestawu
 docs/pl/raw/        oryginalne polskie notatki robocze (materiał źródłowy)
 tools/backup.py     CLI do Backup.bin: info / list / get / known / diff

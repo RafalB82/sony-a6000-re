@@ -10,6 +10,7 @@ sources:
     sha256:
       dmg: "844349ff7edddc294c0fddd90a454848eeda8987b6bf043c9757982b3a42ba3e"
       dat: "29aef21ab9b5c2e98388974ac9749c2cbfb1815273b444e62f2e41398aa8892f"
+      exe: "0c3e61b03daafa469f4dfcb04decf0983088e609d7c32a29f356dab57ce45d57"
     used_for: ["partition table", "settings defaults", "dfe.bin", "sabin", "scenario"]
 
   - id: sony-fw-a6300
@@ -103,6 +104,38 @@ sources:
     name: "voxivoid/recipe-lab-sony-pmca"
     url: "https://github.com/voxivoid/recipe-lab-sony-pmca"
     used_for: ["verified A6000 setting ID map", "libObj.so method"]
+
+  - id: bionz-x-research
+    grade: B
+    kind: project
+    name: "ivica00/bionz-x-research (BIONZ X/XR emulation + mods; A6000 is an external receipt from voxivoid/Kagander)"
+    url: "https://github.com/ivica00/bionz-x-research"
+    used_for: ["sony-a6000 QEMU machine", "A6000 ISP register map", "menu injection and RAM-only mods", "DFE/P2S and SA/ZIMA contracts", "E-mount HLE model"]
+    note: "docs and look kit MIT, emulator GPL-2.0-or-later; every claim carries an evidence label; no CXD90045 claim. See docs/en/17."
+
+  - id: voxivoid-a6000-qemu
+    grade: B
+    kind: project
+    name: "voxivoid/a6000-qemu (commit 62cf3bc, QEMU 10.1.0)"
+    url: "https://github.com/voxivoid/a6000-qemu"
+    used_for: ["ILCE-6000 machine source", "ISP map and look kit", "factory-style NAND provisioning"]
+    note: "fork of Oein/a5000-emulator (base 6ad36bd); firmware and NAND dumps are local-only"
+
+  - id: kagander-a6k-emulator
+    grade: B
+    kind: project
+    name: "Kagander/a6k-emulator"
+    url: "https://github.com/Kagander/a6k-emulator"
+    used_for: ["control dial", "eye sensor", "pin interrupts", "DFE model", "GPU sub-list length", "simulated still capture", "speaker"]
+    note: "fork of voxivoid/a6000-qemu; contributions ported into ivica00/bionz-x-research"
+
+  - id: oein-a5000-emulator
+    grade: B
+    kind: project
+    name: "Oein/a5000-emulator"
+    url: "https://github.com/Oein/a5000-emulator"
+    used_for: ["base cxd90014_* device models", "SMAPH/P3D GPU commands", "im.elf bring-up"]
+    note: "GPL-2.0; the A6000 machine is a port of this emulator"
 
   - id: wikipedia-bionz
     grade: B

@@ -132,6 +132,32 @@ The captures were taken **on a Sony ILCE-A6000** — the same model.
 dump documentation gives only the frame format. Recovering them requires disassembling
 the `LENS_PDR` layer or making new captures with a custom decoder.
 
+### Frame layout from the firmware parser (2026 addendum)
+
+The lens model of the a6000 emulator decodes frames from av-cam's own parser
+(`436B61D8`, 3.21):
+
+```
+0xF0 | u16 length LE | type | b4 | blocks | u16 sum LE | 0x55
+```
+
+- `length` counts the whole frame including the footer; `sum` is the plain 16-bit sum
+  of bytes `[1 .. length-4]`, **not** a CRC16 (the logic-analyser README calls the
+  trailing field CRC16).
+- `type & 7 == 2` is a body request; it is answered with one type-2 frame carrying one
+  block per requested id, in order, each padded to that block's fixed length.
+- Block ids have fixed request/reply lengths from a table in av-cam (`0x43ED86E0`);
+  the body accepts a lens after the startup blocks `01 07 08 09 0a 0b 0d 10`.
+- The handshake is on P5.4 (body "H1") and P2.11 ("H2"), echoed on P0.5 / P2.10; the
+  data phase is UART1 at 750 kbaud, moved by the memory DMA at `0xF0102000`.
+
+This is a second reading of the same wire format — from disassembly, not from captures
+(`[E/S]` in [17](17-emulator-and-isp.md)). It is internally consistent but has not been
+checked against a capture; verify one frame byte by byte before building a lens
+emulator. The same model explains why the emulator never sees the periodic type-1
+blocks 5/6: av-cam's AE control/apply job is not scheduled there, so aperture and focal
+length are never requested.
+
 ## 4. Manual lens (no electronics): what is required, what is possible
 
 The decision point is in `lib/libObj.so` (`CamUser`/`CamMgr`). The body receives a

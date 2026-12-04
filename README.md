@@ -37,6 +37,7 @@ A structured knowledge base about the ILCE-6000 platform:
 | 14 | [EFCS/Electronic selector](docs/en/14-efcs-selector.md) | The added shutter-mode function, from the bricking to the working electronic shutter (3.30) and the NVRAM EFCS tables |
 | 15 | [Exposure and uniformity](docs/en/15-exposure-and-uniformity.md) | What the silent shutter really gives: 7 ms, 15.2 µs/row, 61 ms readout, and the RAM fix |
 | 16 | [Service manual](docs/en/16-service-manual.md) | Sheet map, debug balls and connectors, and how the shutter is actually wired |
+| 17 | [Emulator and ISP](docs/en/17-emulator-and-isp.md) | What the a6000 QEMU machine and the camera-verified ISP map add, and where they stop |
 | — | [Sources](docs/en/99-sources.md) | References with a credibility grade per source |
 
 Polish originals (working notes, longer and messier) live in
@@ -57,11 +58,12 @@ Polish originals (working notes, longer and messier) live in
 | **4K is impossible on A6000** — the Beaune codec (`CXD4236`) is only on A6300's board | verified — service manuals + firmware |
 | A6000 and A6300 share the **same DFE part** (`IC6200 = CXD90027GF`); only the firmware generation differs (2014 vs 2015) | verified — service manuals |
 | Focus confirmation with a dumb manual lens is unreachable: the body gates AF on a capability message (`NID_LENS_INFORMATION`) sent by the lens | verified — strings in `libObj.so` |
+| **A6000 boots in QEMU** from the official updater alone; ISP gamma, colour matrix, saturation, sharpness and WB gains were measured on a real 3.21 body, with RAM-only menu, Look and 6 MP-RAW mods | reported by an external contributor, not by the author — see [17](docs/en/17-emulator-and-isp.md) |
 
 ## Repository contents
 
 ```
-docs/en/            English documents (01–16, 99)
+docs/en/            English documents (01–17, 99)
 docs/pl/            Polish translations of the same set
 docs/pl/raw/        original Polish working notes (source material)
 tools/backup.py     CLI for Backup.bin: info / list / get / known / diff
