@@ -38,6 +38,7 @@ A structured knowledge base about the ILCE-6000 platform:
 | 15 | [Exposure and uniformity](docs/en/15-exposure-and-uniformity.md) | What the silent shutter really gives: 7 ms, 15.2 µs/row, 61 ms readout, and the RAM fix |
 | 16 | [Service manual](docs/en/16-service-manual.md) | Sheet map, debug balls and connectors, and how the shutter is actually wired |
 | 17 | [Emulator and ISP](docs/en/17-emulator-and-isp.md) | What the a6000 QEMU machine and the camera-verified ISP map add, and where they stop |
+| 18 | [CFW 3.93–4.23, WBI, film, video](docs/en/18-cfw-wbi-film-video.md) | What the CFW series, warm-boot image, 38 film looks and the second emulator lane add, and where they stop |
 | — | [Sources](docs/en/99-sources.md) | References with a credibility grade per source |
 
 Polish originals (working notes, longer and messier) live in
@@ -59,11 +60,12 @@ Polish originals (working notes, longer and messier) live in
 | A6000 and A6300 share the **same DFE part** (`IC6200 = CXD90027GF`); only the firmware generation differs (2014 vs 2015) | verified — service manuals |
 | Focus confirmation with a dumb manual lens is unreachable: the body gates AF on a capability message (`NID_LENS_INFORMATION`) sent by the lens | verified — strings in `libObj.so` |
 | **A6000 boots in QEMU** from the official updater alone; ISP gamma, colour matrix, saturation, sharpness and WB gains were measured on a real 3.21 body, with RAM-only menu, Look and 6 MP-RAW mods | reported by an external contributor, not by the author — see [17](docs/en/17-emulator-and-isp.md) |
+| The **electronic shutter works** on the external CFW since 3.30, calibrated in firmware 3.77; under that CFW the camera cannot play its own video (FILM-PB-1) | reported by an external contributor, one camera — see [18](docs/en/18-cfw-wbi-film-video.md) |
 
 ## Repository contents
 
 ```
-docs/en/            English documents (01–17, 99)
+docs/en/            English documents (01–18, 99)
 docs/pl/            Polish translations of the same set
 docs/pl/raw/        original Polish working notes (source material)
 tools/backup.py     CLI for Backup.bin: info / list / get / known / diff

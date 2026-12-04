@@ -137,6 +137,14 @@ sources:
     used_for: ["base cxd90014_* device models", "SMAPH/P3D GPU commands", "im.elf bring-up"]
     note: "GPL-2.0; the A6000 machine is a port of this emulator"
 
+  - id: nicolvus-a6000-fw-decomp
+    grade: B
+    kind: project
+    name: "nicolvus/a6000-fw-decomp (CFW 3.21->4.23, WBI, film/video, second emulator lane)"
+    url: "https://github.com/nicolvus/a6000-fw-decomp"
+    used_for: ["CFW series and WBI packaging", "Silent calibration 3.77", "film looks and FILM-11", "video/open-gate limits", "GUI harness and full 4.x machine"]
+    note: "one camera; build numbers are internal, not Sony versions; generated OPEN-QUESTIONS/CORRECTIONS are not evidence; own code/docs MIT, Sony firmware excluded; see docs/en/18"
+
   - id: wikipedia-bionz
     grade: B
     kind: encyclopedia

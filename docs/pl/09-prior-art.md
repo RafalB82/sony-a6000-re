@@ -73,7 +73,7 @@ Dla Sony — nie.
 
 [`nicolvus/a6000-fw-decomp`](https://github.com/nicolvus/a6000-fw-decomp) to jedyny
 znany publiczny projekt, który wgrał zmodyfikowany obraz do A6000 i opisał wynik.
-Raporty po hiszpańsku (542, z etykietami `MEDIDO`/`INFERENCIA`/`NO VERIFICADO`),
+Setki raportów po hiszpańsku (etykiety `MEDIDO`/`INFERENCIA`/`NO VERIFICADO`),
 dwujęzyczna wiki i pakiety `.dat` w release'ach GitHuba.
 
 | Osiągnięcie | Szczegóły | Nasza ocena |
@@ -81,12 +81,16 @@ dwujęzyczna wiki i pakiety `.dat` w release'ach GitHuba.
 | **Zmodyfikowany `darwin_core.bin` działa** | 2 bajty pod `0x1fe6a` (`28 46` → `0a e0`) — bramka mechanizmu zawsze zwraca 0, migawka mechaniczna nie jest napędzana. Potwierdzone na prawdziwym aparacie: cichy strzał bez błędu | spójne z naszym [03](03-integralnosc.md) — brak podpisów, tylko CRC32 |
 | **Rekompresja `nflasha3`** | Ich 3.25 uceglił aparat; przyczyna znaleziona offline (reszta sektora TPZL + zła geometria rekordów) i naprawiona w 3.25c | najcenniejsza rzecz w repo: ograniczenia formatu dekompresora |
 | **Odzysk po SWD** | Uceglony aparat odzyskany przez wymuszenie jednego rejestru CPU podczas bootu; fabryczny updater wgrał oficjalne 3.26 | patrz [11-odzysk-swd.md](11-odzysk-swd.md) |
-| **Migawka elektroniczna** | Dodany selektor w menu BIONZ; na 04-11-2026 przełącza się wewnątrz BIONZ, ale wartość nie dochodzi do Darwina | **nie działa** — nie traktować jako zrobione |
+| **Migawka elektroniczna** | Działa od **3.30** (inline `pkt[0x0e]` + bramka Darwina); ekspozycja skalibrowana w firmware **3.77** | **działa**, na jednej kamerze; kalibracja zastępuje wcześniejsze dopasowanie r5 — patrz [18](18-cfw-wbi-film-wideo.md) |
+| **Seria CFW i WBI** | 3.93 (jedna build na funkcję) do 4.23; 4.11/4.12 niosą zapieczętowany warm-boot image i reanudują z niego; downgrade wymaga `--reflash` albo zapisu `dat4` | nowy teren: nic porównywalnego nie istnieje dla tego modelu |
+| **Wideo pod CFW** | FILM-PB-1: klipy nagrywają się i grają na PC, kamera odpowiada „Cannot display”; open gate 6000×4000 wykluczony (sensor 14,98 Hz) | **otwarte**, prawdopodobnie selektor PAL/NTSC, którego nie ma w menu |
 | **Prawo** | Publikują `.dat` Sony (po 213 MB) z jawną notą, że nie mają licencji | ryzyko redystrybucji jest ich, nie nasze |
 
 Warto też wiedzieć: ich E25-10 zmierzył ekspozycję wiersz po wierszu bez tylnej
 kurtyny (`T + ~7 ms + 15,2 µs × wiersz`, odczyt ≈ 61 ms) — to ogranicza, co „cicha
-migawka" realnie daje na tej matrycy.
+migawka” realnie daje na tej matrycy. Produkcyjna kalibracja w 3.77 dopasowuje stałą
+`r5` do `E = 17,135 µs · n + 564 µs` — patrz [15](15-ekspozycja-i-jednorodnosc.md)
+i [18](18-cfw-wbi-film-wideo.md).
 
 ## 7. Twierdzenia, które okazały się błędne
 
@@ -102,13 +106,13 @@ migawka" realnie daje na tej matrycy.
 Zewnętrzny receipt w [`ivica00/bionz-x-research`](https://github.com/ivica00/bionz-x-research):
 [`voxivoid/a6000-qemu`](https://github.com/voxivoid/a6000-qemu) (fork emulatora a5000
 Oeina) i [`Kagander/a6k-emulator`](https://github.com/Kagander/a6k-emulator) dają
-pierwszą publiczną maszynę QEMU `sony-a6000` oraz mapę ISP A6000 zmierzoną na prawdziwym
+pierwszą znaną nam publiczną maszynę QEMU `sony-a6000` oraz mapę ISP A6000 zmierzoną na prawdziwym
 aparacie. To mirror ich pracy, nie badanie a6400 (CXD90045), i nie zgłasza żadnego
 twierdzenia o CXD90045. Szczegóły i adresy: [17](17-emulator-i-isp.md).
 
 | Osiągnięcie | Szczegóły | Nasza ocena |
 |---|---|---|
-| **Maszyna QEMU `sony-a6000`** | bootuje oficjalne 3.21 bez zmian, dwustopniowo, własnym stosem NAND Sony — ze zrzutu **albo** z NAND zbudowanego z samego updatera; UI, MENU, tarcza i kółko, SD, HDMI, Wi-Fi, NFC, USB, głośnik, symulowany still capture + Playback | pierwsza publiczna emulacja A6000; zamyka nasze pytanie otwarte 8. Brak modelu sensora/ISP, więc capture jest symulowany, a ARW nie zawiera obrazu |
+| **Maszyna QEMU `sony-a6000`** | bootuje oficjalne 3.21 bez zmian, dwustopniowo, własnym stosem NAND Sony — ze zrzutu **albo** z NAND zbudowanego z samego updatera; UI, MENU, tarcza i kółko, SD, HDMI, Wi-Fi, NFC, USB, głośnik, symulowany still capture + Playback | pierwsza znana nam publiczna emulacja A6000 stock 3.21; zamyka nasze pytanie otwarte 8. Brak modelu sensora/ISP, więc capture jest symulowany, a ARW nie zawiera obrazu |
 | **Mapa ISP** | CamCore CC pod `0xF3200000`; gamma `0xF3215300`, matryca Q10 `0xF321550C`, gainy saturacji, ostrość i gainy WB zweryfikowane na aparacie; DRO znalezione jako osobny blok `0xF3040000` | realnie nowe fakty sprzętowe dla tego modelu; patrz [17](17-emulator-i-isp.md) |
 | **Mody, tylko RAM** | wiersze we własnym MENU Sony (Setup strona 6), Look (LogC3 / S-Log2 / B&W / Classic Chrome), PhotonBin 6MP (binning RAW) | pierwsze mody wyglądające natywnie na A6000; tylko firmware 3.21, nic nie trafia do flasha, cykl zasilania przywraca stock |
 | **Przegląd modów** | każdy mod a6400 sprawdzony względem A6000 | potwierdza, że 4K, dotykowe menu i Silent Shutter to ograniczenia sprzętu, nie brakującego firmware |

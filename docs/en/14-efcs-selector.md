@@ -127,7 +127,7 @@ IMX210 `0x436d6f6c` → register `0x4401ca2c` → P2S list `0x43fe995c`, index 1
 | 3.33–3.35 | **no caves, TPZL block 0 untouched** (only blocks 48 and 57 change): an inline patch inside `0x438d0064` (3.33), and from 3.34/3.35 also in the photo constructor `0x43841070`, covering both branches (R56). The adb hang from [11](11-swd-recovery.md) turned out to be caused by the modified block 0 — with it restored, adb works (R56 §4) |
 | 3.36 / 3.37 | the Darwin `== 1` gate was not the cause of the black frames: on **official Sony content 3.37**, EFCS on comes out black from 1/1000, also with the mechanical shutter — a defect of the camera's EFCS path itself, not of the patch (R57 §5). The exposure reference is EFCS off on 3.37 (full mechanical) |
 | 3.43 + NVRAM table | Darwin v3 (R82–R84): the same gate plus a compensation table read from **NVRAM** at `0x1850000+0x48`. With the test table (`c` = 2000 µs for all speeds) EFCS on **stops coming out black, including 1/4000** (MEDIDO) — the NVRAM write really reaches Darwin |
-| 3.76 / 3.77 | three modes leveled (R85–R87): mechanical = reference; EFCS leveled by a calibrated NVRAM table (loss ≈ 1.0–1.25 ms); Silent in-image (hook `0x438c82fe`, the same site as C3-B: ShutMode 0 + `r5` from Tv, cap 4218 ≈ 1 delay line). CFW 3.76 installed 2026-11-11, EFCS table written via service mode |
+| 3.76 / 3.77 | three modes leveled (R85–R87): mechanical = reference; EFCS leveled by a calibrated NVRAM table (loss ≈ 1.0–1.25 ms); Silent in-image (hook `0x438c82fe`, the same site as C3-B: ShutMode 0 + `r5` from Tv; 3.77 sets `r5 = 4252 − T/17.135`). CFW 3.76 installed 2026-11-11, EFCS table written via service mode |
 
 Their latest measurements (R53 §7) locate the real emitter of event 1 at `0x436b8a50`
 (copies `payload+0x40` → `0x43f91e32`); at a breakpoint there, the CPU view of the buffer
@@ -147,10 +147,11 @@ produced calibrated tables (R85, R86); predicted exposure is 0.985–1.015·T fr
 to 1/30.
 
 Limits (MEDIDO): the table cannot level the vertical gradient — EFCS is only uniform on
-average; from ~1/1000 upward use mechanical or electronic (R85 §3.1). Fast Silent: above
-~1/600 the model gives ≤ 0 lines, i.e. an exposure floor of ≈ 1.7 ms equivalent
-(`r5` cap 4218); a sub-line patch for that limit exists only in emulation, without a CFW
-(G38).
+average; from ~1/1000 upward use mechanical or electronic (R85 §3.1). Fast Silent: the
+3.77 recalibration (`E = 17.135 µs · n + 564 µs`, `r5 = 4252 − T/17.135`) puts the floor
+at ≈ **0.58 ms** (one line), so from ~1/1600 the frame overexposes (+0.5…+1.3 EV at
+1/2000 and 1/4000). The 3.76 model used a `r5` cap of 4218 (≈1.7 ms floor) and was
+superseded by R87 — see [18](18-cfw-wbi-film-video.md) §4.
 
 ## 6. Why they did not make the Darwin gate "sticky"
 

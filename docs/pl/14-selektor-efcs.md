@@ -125,7 +125,7 @@ urządzeń 2/3 nadpisują selektor zerem) → slot `+0x28` → IMX210 `0x436d6f6
 | 3.33–3.35 | **bez cave'ów, blok TPZL 0 nienaruszony** (zmieniają się tylko bloki 48 i 57): patch inline w samym `0x438d0064` (3.33), a od 3.34/3.35 także w konstruktorze zdjęcia `0x43841070`, obejmujący obie gałęzie (R56). Wiszący adb z [11](11-odzysk-swd.md) okazał się skutkiem zmodyfikowanego bloku 0 — po jego odtworzeniu adb działa (R56 §4) |
 | 3.36 / 3.37 | komora Darwina `== 1` nie była przyczyną czarnych klatek: na **oficjalnej treści Sony 3.37** EFCS włączony wychodzi czarny od 1/1000, także na mechanicznej migawce — to wada samej ścieżki EFCS w tym aparacie, nie patcha (R57 §5). Referencją ekspozycji jest EFCS off na 3.37 (pełny mechaniczny) |
 | 3.43 + tablica w NVRAM | Darwin v3 (R82–R84): ta sama komora plus tabela kompensacji czytana z **NVRAM** `0x1850000+0x48`. Z tablicą testową (`c` = 2000 µs na wszystko) EFCS włączony **przestaje wychodzić czarny, włącznie z 1/4000** (MEDIDO) — zapis NVRAM rzeczywiście dochodzi do Darwina |
-| 3.76 / 3.77 | trzy tryby wypoziomowane (R85–R87): mechaniczny = referencja; EFCS wyrównany skalibrowaną tablicą w NVRAM (strata ≈ 1,0–1,25 ms); Silent w obrazie (hook `0x438c82fe`, ten sam co C3-B: ShutMode 0 + `r5` z Tv, cap 4218 ≈ 1 linia opóźnienia). CFW 3.76 zainstalowany 11-11, tablica EFCS zapisana skryptem service-mode |
+| 3.76 / 3.77 | trzy tryby wypoziomowane (R85–R87): mechaniczny = referencja; EFCS wyrównany skalibrowaną tablicą w NVRAM (strata ≈ 1,0–1,25 ms); Silent w obrazie (hook `0x438c82fe`, ten sam co C3-B: ShutMode 0 + `r5` z Tv; 3.77 ustawia `r5 = 4252 − T/17,135`). CFW 3.76 zainstalowany 11-11, tablica EFCS zapisana skryptem service-mode |
 
 Ich najnowsze pomiary (R53 §7) lokują prawdziwego emitenta zdarzenia 1 pod `0x436b8a50`
 (kopiuje `payload+0x40` → `0x43f91e32`); na breakpoincie tam widok CPU bufora pokazuje
@@ -145,9 +145,10 @@ tablice (R85, R86); przewidywana ekspozycja 0,985–1,015·T od 1/4000 do 1/30.
 
 Limity (MEDIDO): gradientu pionowego tablica nie wyrównuje — EFCS jest równy tylko
 uśredniony, od ~1/1000 w górę używać mechanicznego albo elektronicznego (R85 §3.1).
-Silent szybko: powyżej ~1/600 model daje ≤ 0 linii, czyli podłoga ekspozycji ≈ 1,7 ms
-ekwiwalentu (`r5` cap 4218); patch subliniowy pod ten limit istnieje tylko w emulacji,
-bez CFW (G38).
+Silent szybko: rekalkulacja 3.77 (`E = 17,135 µs · n + 564 µs`, `r5 = 4252 − T/17,135`)
+daje podłogę ≈ **0,58 ms** (jedna linia), więc od ~1/1600 kadr się prześwietla
+(+0,5…+1,3 EV przy 1/2000 i 1/4000). Model 3.76 używał `r5` cap 4218 (podłoga ≈ 1,7 ms)
+i został zastąpiony przez R87 — patrz [18](18-cfw-wbi-film-wideo.md) §4.
 
 ## 6. Dlaczego nie zrobili bramki w Darwinie „lepkiej"
 

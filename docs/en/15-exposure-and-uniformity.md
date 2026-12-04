@@ -137,3 +137,24 @@ Reports: [E25-10](https://github.com/nicolvus/a6000-fw-decomp/blob/main/docs/cap
 [E25-18](https://github.com/nicolvus/a6000-fw-decomp/blob/main/docs/capture/e25-18-integracion-silent-todas-velocidades.md) (C3-B),
 [T046/T047](https://github.com/nicolvus/a6000-fw-decomp/blob/main/docs/capture/e25-19-verificacion-fisica-exposicion-larga.md) (r5 law, prediction check),
 [wiki 6](https://github.com/nicolvus/a6000-fw-decomp/wiki/en-6-Layer-2-uniform-exposure) (layer 2 recipe).
+
+## 8. The 3.77 in-firmware calibration (2026-11)
+
+The `r5` law in §2 is the **earlier fit**, measured through the PC-side RAM patch. Firmware
+3.77 puts the same patch into `av-cam` (hook `0x438c82fe`, `ShutMode 0` + `r5` from Tv) and
+re-fits the constant against the requested lines at ISO 100/800:
+
+```
+E = 17.135 µs · n + 564 µs        r5 = 4252 − T / 17.135
+```
+
+Validation (Silent/mechanical ratio): 1/1250 → 1.10, 1/500 → 1.00, 1/250 → 0.93,
+1/100 → 1.09, 1/50 → 1.00. The floor is ≈ **0.58 ms** (one line): 1/2000 and 1/4000
+cannot go below it (+0.5…+1.3 EV), and from ~1/1600 the frame overexposes.
+
+What does **not** change is §1's physics. The two numbers are different quantities in
+practice: **15.2 µs/row** is the measured gradient of the rolling readout (and with the
+4243-line total, the ~61–64 ms readout); **17.135 µs·n + 564 µs** is the mapping from a
+requested line count to effective exposure in the 3.77 build. Use the first for
+rolling-shutter geometry, the second for the `r5` mapping. Details:
+[18](18-cfw-wbi-film-video.md) §4, R87.

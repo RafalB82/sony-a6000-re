@@ -65,6 +65,23 @@ i initrd z NAND. **[E]**
 Czas gościa wymaga `-icount shift=0,sleep=on` (16/16 przebiegów doszło do UI z nim,
 1/6 bez niego).
 
+### Drugi tor emulacji A6000 (2026-12)
+
+Osobny projekt w `nicolvus/a6000-fw-decomp` jest zbudowany **na tej samej linii
+`a6k-emulator`** i nie jest maszyną stock 3.21:
+
+- **GUI harness** — QEMU uruchamia `im.elf` 3.21 i rysuje prawdziwe UI (`libObj.so`
+  17,4 MB, `viewUnified2..8.so`, `.uxc/.uxb/.xdb`, WindowServer/ViewSystem → `/dev/fb0`)
+  z klawiaturą A6000. Nie ma modelu sensora/ISP; to warsztat, na którym powstały buildy
+  Picture Profile, Film, Extra Fine i ISO.
+- **Pełna maszyna** (`scripts/emu/completa.py`) — dodaje drabinkę BIS, pieczętowanie
+  i reanudację WBI, kompresor `ssboot`, instalację `.dat` po USB z PMCA, Darwin FM3 oraz
+  `mknand_synth`; uruchamia obrazy CFW 4.x i reprodukuje łańcuch wyłączenia CAM-418.
+
+Czyli „pierwsza publiczna emulacja A6000” ([09](09-prior-art.md) §8) dotyczy maszyny
+**stock 3.21**; tor 4.x/WBI jest późniejszy, utrzymywany przez nicolvusa, a jego dowody
+i granice są w [18](18-cfw-wbi-film-wideo.md) §7.
+
 ### Czego brakuje syntetycznemu NAND
 
 Updater nie niesie danych konkretnego egzemplarza: chronionych właściwości
@@ -173,9 +190,10 @@ A6000 — nie sprawdzono.
 
 ## 5. Granice
 
-- **Tylko 3.21.** Każdy adres dotyczy tego builda; 3.25/3.30 (nasze dokumenty 12–14)
-  nie są pokryte, a mody żyją tylko do wyłączenia zasilania (brak SD auto-boot dla
-  A6000).
+- **Ten tor to tylko 3.21.** Każdy adres dotyczy tego builda; 3.25/3.30 (nasze dokumenty
+  12–14) nie są pokryte, a mody żyją tylko do wyłączenia zasilania (brak SD auto-boot dla
+  A6000). Osobna maszyna 4.x/WBI to inny projekt ([18](18-cfw-wbi-film-wideo.md)) i nie
+  rozszerza żadnego twierdzenia z tego dokumentu.
 - **Brak modelu sensora, ISP i capture.** Mapa ISP jest zmierzona na aparacie, nie
   emulowana; still capture jest symulacją, a jego ARW nie zawiera obrazu.
 - **Brak wykonania `sabin`.** Rdzenie SA to modele HLE z hookiem komend ZIMA.
@@ -223,3 +241,5 @@ i to czyni adresy [C] powyżej użytecznymi tutaj.
 - `Oein/a5000-emulator` base commit `6ad36bd` — modele urządzeń, z których maszyna wyrosła.
 - `ma1co/OpenMemories-Tweak` i `ma1co/Sony-PMCA-RE` — root shell na aparacie i backend
   USB używany przez emulator.
+- `nicolvus/a6000-fw-decomp` — drugi tor: GUI harness i pełna maszyna 4.x/WBI
+  ([18](18-cfw-wbi-film-wideo.md)).

@@ -41,6 +41,11 @@ zweryfikowany), **B** = wtórne, ale staranne, **C** = opis społeczności,
   DFE, długość sub-listy GPU, symulowany still capture i głośnik; fork voxivoida.
 - **`Oein/a5000-emulator`** — bazowe modele urządzeń (SMAPH/P3D, pre-routing przerwań,
   bring-up `im.elf`), z których maszyna A6000 wyrosła.
+- **`nicolvus/a6000-fw-decomp`** — linia CFW 3.93–4.23 (WBI, film, wideo) i drugi tor
+  emulacji: GUI harness dla `im.elf` 3.21 oraz pełna maszyna 4.x/WBI zbudowana na
+  `a6k-emulator`. Jedna kamera, raporty po hiszpańsku z etykietami
+  `MEDIDO`/`VERIFICADO`/`INFERENCIA`; własny kod i dokumentacja MIT, firmware Sony poza
+  repo. Patrz [18](18-cfw-wbi-film-wideo.md).
 
 ## C — społeczność
 
