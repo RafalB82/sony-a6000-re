@@ -227,6 +227,14 @@ Adaptery z „chipem" emulują obiektyw i raportują stały zestaw zdolności; t
 ekspozycję, metadane, czasem stabilizację — ale AF nadal nie zadziała, bo nie ma czym
 poruszyć grupą ogniskującą (chyba że sam adapter napędza silnik, jak adaptery EF→E).
 
-**Wniosek: potwierdzenia ostrości z w pełni manualnym obiektywem nie da się włączyć
-żadnym ustawieniem ani patchem firmware.** Wymaga zamkniętej pętli AF, a ta wymaga
-obiektywu z silnikiem i protokołem. Praktyczny zamiennik to Focus Peaking plus lupa.
+**Wniosek: pasywny obiektyw manualny nie dostanie potwierdzenia ostrości żadnym
+ustawieniem.** Wymaga zamkniętej pętli AF. Sama emulacja w firmware przez flagi
+zdolności obiektywu nie wystarcza: 2026-12-04 patch `libObj.so` (wymuszone AF possible,
+AF-C, contrast-AF i phase-shift) został uruchomiony w maszynie QEMU 3.21 z `lens=ekit`;
+md5 `libObj.so` w gościu zgadzał się z patchowanym plikiem, ale kafelek Focus Mode
+pozostał **MF** i nie otworzył AF-S/AF-C. Pozostała bramka jest w `av-cam` (stan
+obiektywu / start AF) albo w warstwie widoku, nie w flagach `libObj`. Praktyczny
+zamiennik bez silnika to nadal Focus Peaking plus lupa.
+
+Eksperyment leży w `tools/patch_focus_confirm.py`; to wynik negatywny, nie działający
+mod.
