@@ -236,12 +236,9 @@ the Focus Mode tile stayed **MF** and did not open AF-S/AF-C. The remaining gate
 The practical substitute without a motor is still Focus Peaking plus the magnifier.
 
 A second emulator attempt on the same day also forced `WrapperFocusMode::isInhOn` in
-both `wrapperFocusMode.so` and `viewUnified2.so` to return 1 (so the menu would not
-filter AF modes) and ran `adjstctl.elf 0x0404 0x0013` (`S_AF_ACT`). The Focus Mode tile
-still stayed **MF**, no AF-S/AF-C options appeared, and `S_AF_ACT` returned `res: 0x01`
-without a visible focus lock. The gate is therefore below `libObj` and the view
-wrapper: in `av-cam`'s lens state / AF engine, or in the descriptor that classifies the
-lens as manual.
+both `wrapperFocusMode.so` and `viewUnified2.so` to return 1 and ran
+`adjstctl.elf 0x0404 0x0013` (`S_AF_ACT`). That value turned out to be the wrong
+polarity (1 means *inhibited*; see §6), so the run is kept only as a record.
 
 The experiment is kept as `tools/patch_focus_confirm.py`; it is a negative result, not
 a working mod.
@@ -292,3 +289,27 @@ experiment is therefore on the descriptor side: make the emulator's lens model
 return a non-zero block 7/8 that yields type 4, or capture a real lens's blocks. If
 a type-4 descriptor makes the UI offer AF-S/AF-C, the firmware patch has to
 synthesise that descriptor (or its type field) after mount — not patch `libObj`.
+
+## 6. The view-layer inhibit is not the gate (2026-12-04, second pass)
+
+`WrapperFocusMode::isInhOn` (`wrapperFocusMode.so` `0x14b2`, duplicated in
+`viewUnified2.so` `0x1a84be`) is called by `setFocusMode`; a non-zero return makes
+`setFocusMode` return `0xFF` without sending anything. The earlier session patched
+both copies to `01 20 70 47` (return 1), which **inhibits every value** — the
+opposite of the intent.
+
+Corrected to `00 20 70 47` (return 0), rebuilt into `nflasha15` and booted from a
+fresh synthetic NAND (guest md5 of `libObj.so`, `wrapperFocusMode.so` and
+`viewUnified2.so` verified):
+
+- the silent no-op on the Fn **Focus Mode** tile becomes the camera's explicit
+  caution **"Invalid because lens not attached. Attach the lens correctly."**;
+- the tile still never lists AF-S/AF-C;
+- with **Release w/o Lens = Enable** the same caution appears on the press; with
+  Disable the request is filtered earlier.
+
+So the view-layer inhibit only decides whether a request is *attempted*. The
+rejection is the camera's lens state: `libObj`/view patches cannot create AF modes
+without a lens descriptor. This closes the "patch `libObj`/view" lane; the
+descriptor (section 5) is the remaining path.
+

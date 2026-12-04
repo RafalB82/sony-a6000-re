@@ -237,12 +237,9 @@ obiektywu / start AF) albo w warstwie widoku, nie w flagach `libObj`. Praktyczny
 zamiennik bez silnika to nadal Focus Peaking plus lupa.
 
 Druga próba w emulatorze tego samego dnia wymusiła też `WrapperFocusMode::isInhOn`
-w `wrapperFocusMode.so` i `viewUnified2.so` na 1 (żeby menu nie filtrowało trybów AF)
-oraz uruchomiła `adjstctl.elf 0x0404 0x0013` (`S_AF_ACT`). Kafelek Focus Mode nadal
-pokazywał **MF**, opcje AF-S/AF-C się nie pojawiły, a `S_AF_ACT` zwrócił `res: 0x01`
-bez widocznego złapania ostrości. Bramka jest więc niżej niż `libObj` i wrapper widoku:
-w stanie obiektywu / silniku AF w `av-cam` albo w deskryptorze klasyfikującym obiektyw
-jako manualny.
+w `wrapperFocusMode.so` i `viewUnified2.so` na 1 oraz uruchomiła
+`adjstctl.elf 0x0404 0x0013` (`S_AF_ACT`). Ta wartość okazała się odwrotną polaryzacją
+(1 = *zablokowane*; patrz §6), więc przebieg zostaje tylko jako zapis.
 
 Eksperyment leży w `tools/patch_focus_confirm.py`; to wynik negatywny, nie działający
 mod.
@@ -293,3 +290,26 @@ po stronie deskryptora: zmusić model obiektywu w emulatorze do zwrócenia nieze
 bloku 7/8 dającego typ 4 albo zebrać bloki z prawdziwego obiektywu. Jeżeli deskryptor
 typu 4 sprawi, że UI zaproponuje AF-S/AF-C, patch firmware musi zsyntetyzować ten
 deskryptor (albo jego pole typu) po zamontowaniu — a nie łatać `libObj`.
+
+## 6. Inhibicja w warstwie widoku nie jest bramką (2026-12-04, druga próba)
+
+`WrapperFocusMode::isInhOn` (`wrapperFocusMode.so` `0x14b2`, duplikat w
+`viewUnified2.so` `0x1a84be`) jest wołane przez `setFocusMode`; niezerowy wynik
+powoduje, że `setFocusMode` zwraca `0xFF` i nic nie wysyła. Wcześniejsza sesja
+zapatchowała obie kopie na `01 20 70 47` (zwrot 1), co **blokuje każdą wartość** —
+odwrotnie niż zakładano.
+
+Po poprawieniu na `00 20 70 47` (zwrot 0), przebudowaniu `nflasha15` i boocie z
+nowego syntetycznego NAND (md5 `libObj.so`, `wrapperFocusMode.so` i
+`viewUnified2.so` w gościu sprawdzone):
+
+- ciche „nic” na kafelku **Focus Mode** w menu Fn zamienia się w jawny komunikat
+  aparatu **„Invalid because lens not attached. Attach the lens correctly.”**;
+- kafelek nadal nie pokazuje listy AF-S/AF-C;
+- z **Release w/o Lens = Enable** ten sam komunikat pojawia się po naciśnięciu;
+  z Disable żądanie jest filtrowane wcześniej.
+
+Czyli inhibicja w widoku decyduje tylko o tym, czy żądanie zostanie *wysłane*.
+Odrzucenie pochodzi od stanu obiektywu w aparacie: patche `libObj`/widoku nie
+tworzą trybów AF bez deskryptora obiektywu. To zamyka wątek „łataj `libObj`/widok”;
+pozostaje droga przez deskryptor (sekcja 5).
