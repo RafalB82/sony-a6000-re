@@ -235,5 +235,105 @@ the Focus Mode tile stayed **MF** and did not open AF-S/AF-C. The remaining gate
 `av-cam` (lens state / AF start) or the view layer, not in `libObj`'s capability flags.
 The practical substitute without a motor is still Focus Peaking plus the magnifier.
 
+A second emulator attempt on the same day also forced `WrapperFocusMode::isInhOn` in
+both `wrapperFocusMode.so` and `viewUnified2.so` to return 1 and ran
+`adjstctl.elf 0x0404 0x0013` (`S_AF_ACT`). That value turned out to be the wrong
+polarity (1 means *inhibited*; see §6), so the run is kept only as a record.
+
 The experiment is kept as `tools/patch_focus_confirm.py`; it is a negative result, not
 a working mod.
+
+## 5. The AF gate inside `av-cam` (2026-12-04)
+
+Static work on `av-cam.bin` 3.21 (`ORIL`, link base `0x43541000`) found the gate
+that `libObj` does not contain: the contrast-AF scan refuses a lens it does not
+recognise.
+
+| Address (link / runtime) | Role | Evidence |
+|---|---|---|
+| `0x435454b2` / `0x835454b2` | function from `lc_AF_Scan.cpp` that computes the scan window and rejects an unpermitted lens (`"this lens is not permitted"`) | `[S]` |
+| `0x435459a4` | `bl 0x43ae72da`: accepts the lens when a `u16` field at `lensInfo+43` equals `0x8019` (offset from the a5000 1.10 RE, not re-verified on 3.21) | `[S]` `[?]` |
+| `0x435459aa` | `bl 0x43adaaac`: otherwise the lens type must be **4** | `[S]` |
+| `0x43adaaac` | `is-lens-type-4`, returns 1 only when `0x436e948c() == 4`; 12 call sites, all in the LC/AF range | `[S]` |
+| `0x436e948c` | lens-type getter; the E-mount path returns `lens_obj[0x4e] & 0xf` | `[S]` |
+
+With `lens=ekit` the camera reports **lens type 0**:
+`adjstctl.elf 0x0404 0x00a7` (`C_LM_LENS_TYPE`) returns `0x00`, and
+`0x0404 0x00ca` (`S_LC_GET_ALENS_INFO`) returns `ff ff ff ff 00 00 00 00`.
+The object behind the getter (reached through `0x44020e94` → `0x43e8110c`) has
+`+0x4e = 0`, consistent with the zero-filled lens descriptor.
+
+Runtime patches were applied through the QEMU gdbstub (the image is mirrored, so
+the same code is writable at `0x8…`):
+
+- `0x43adaaac` → `movs r0,#1; bx lr`,
+- `0x436e948c` → `movs r0,#4; bx lr`,
+- the lens-object byte `+0x4e` → `4`.
+
+None unlocked the Fn-menu **Focus Mode** tile: it still showed `MF`, and the centre
+button produced the UI dialog **"Invalid because lens not attached. Attach the lens
+correctly."** Writing the object byte did not change `C_LM_LENS_TYPE` either, so the
+command and the view read another copy of the lens state.
+
+`S_LENS_END` (`0x0404 0x0019`) returns `res 0x01`; `S_LENS_INI`
+(`0x0404 0x0018`) returns `res 0x88` (failure), so the lens subsystem cannot be
+re-initialised on the fly in the emulator to re-run classification.
+
+**Interpretation.** The AF-engine gate is real and located, but it is not the first
+gate for the UI. `av-cam` reports the mount/lens state to `libObj`, and that state
+still says "no usable lens" because the emulated descriptor is zero-filled: the
+mount module classifies a lens only after its information blocks (7, 8, 9, …)
+arrive, and the type nibble is derived from that data. Forcing the AF predicate
+changes nothing visible until a descriptor makes the camera report a lens. The next
+experiment is therefore on the descriptor side: make the emulator's lens model
+return a non-zero block 7/8 that yields type 4, or capture a real lens's blocks. If
+a type-4 descriptor makes the UI offer AF-S/AF-C, the firmware patch has to
+synthesise that descriptor (or its type field) after mount — not patch `libObj`.
+
+## 6. The view-layer inhibit is not the gate (2026-12-04, second pass)
+
+`WrapperFocusMode::isInhOn` (`wrapperFocusMode.so` `0x14b2`, duplicated in
+`viewUnified2.so` `0x1a84be`) is called by `setFocusMode`; a non-zero return makes
+`setFocusMode` return `0xFF` without sending anything. The earlier session patched
+both copies to `01 20 70 47` (return 1), which **inhibits every value** — the
+opposite of the intent.
+
+Corrected to `00 20 70 47` (return 0), rebuilt into `nflasha15` and booted from a
+fresh synthetic NAND (guest md5 of `libObj.so`, `wrapperFocusMode.so` and
+`viewUnified2.so` verified):
+
+- the silent no-op on the Fn **Focus Mode** tile becomes the camera's explicit
+  caution **"Invalid because lens not attached. Attach the lens correctly."**;
+- the tile still never lists AF-S/AF-C;
+- with **Release w/o Lens = Enable** the same caution appears on the press; with
+  Disable the request is filtered earlier.
+
+So the view-layer inhibit only decides whether a request is *attempted*. The
+rejection is the camera's lens state: `libObj`/view patches cannot create AF modes
+without a lens descriptor. This closes the "patch `libObj`/view" lane; the
+descriptor (section 5) is the remaining path.
+
+## 7. Lens-block injection test (2026-12-04)
+
+To find which descriptor field carries the lens type, the emulator's lens model was
+given a temporary test hook: blocks 7 and 8 could be overridden from files
+(`/tmp/opencode/lens7.bin`, `lens8.bin`; block 8 is 202 bytes, block 7 is 35). The
+hook was removed and QEMU rebuilt after the run.
+
+Test: block 8 = 202 × `0x04`, block 7 unchanged (power class 1), fresh boot from the
+patched NAND.
+
+Result:
+
+- `C_LM_LENS_TYPE` (`0x0404 0x00a7`) still returns `0x00`;
+- the Fn **Focus Mode** list still does not open;
+- the mount still reaches its communicating state.
+
+The type nibble read by `0x436e948c` is therefore not the single block-8 byte that
+the earlier runtime write targeted (`+0x4e`), and the block-7 power class is already
+1 in the stock emulated lens yet also yields type 0. The value is set elsewhere in
+the mount state machine / lens-id classification. Synthesising it needs the real
+layout of blocks 7/8 from an E-mount lens (logic-analyser capture or a dump of a
+live lens session); the emulator alone has no value to copy.
+
+
