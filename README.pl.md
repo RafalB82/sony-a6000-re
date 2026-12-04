@@ -2,16 +2,17 @@
 
 **Repozytorium dwujęzyczne: [English](README.md) · [Polski](README.pl.md)**
 
-Notatki z analizy statycznej Sony A6000 z 2014 r.: co jest w firmware, co da się
+Notatki z reverse engineeringu Sony A6000 z 2014 r.: co jest w firmware, co da się
 zmienić i czego nie pozwala sprzęt. Wszystko wyprowadzone z **plików** — pakietów
 aktualizacji Sony, service manuali Sony oraz otwartych narzędzi projektów
-*nex-hack* i *OpenMemories*.
+*nex-hack* i *OpenMemories* — albo z przebiegów w otwartym emulatorze QEMU.
 
 > **Zakres i zastrzeżenie.** Wyłącznie dokumentacja. Żadnych binariów Sony, zrzutów
 > firmware ani danych osobowych. Nic w tym repozytorium nie było sprawdzone na
-> fizycznym aparacie przez autora; twierdzenia są albo *zweryfikowane z plików*
-> (tak oznaczone), albo wprost oznaczone jako hipotezy. Postępowanie według tych
-> notatek może uszkodzić aparat. **Zepsujesz — zatrzymujesz obie połówki.**
+> fizycznym aparacie przez autora; twierdzenia są albo *zweryfikowane z plików*,
+> albo *zaobserwowane w otwartym emulatorze QEMU* (`[E]` w dokumentach), albo wprost
+> oznaczone jako hipotezy. Postępowanie według tych notatek może uszkodzić aparat.
+> **Zepsujesz — zatrzymujesz obie połówki.**
 
 ---
 
@@ -27,7 +28,7 @@ Uporządkowana baza wiedzy o platformie ILCE-6000:
 | 04 | [Magazyn ustawień](docs/pl/04-ustawienia.md) | `Backup.bin`, znane ID, 11 plików domyślnych per region |
 | 05 | [DFE](docs/pl/05-dfe.md) | Front-end: firmware, mapa rejestrów, AF fazowy, kanał logów |
 | 06 | [DSP AV i scenariusze](docs/pl/06-dsp-scenariusze.md) | Programy `sabin`, warianty enkoderów, wtyczki |
-| 07 | [Obiektywy](docs/pl/07-obiektywy.md) | Warstwy sterowania, protokół E-mount, czemu manualny nie ma AF |
+| 07 | [Obiektywy](docs/pl/07-obiektywy.md) | Warstwy sterowania, protokół E-mount, bramka AF w `av-cam`, czemu manualny nie ma AF |
 | 08 | [Modele bliźniacze](docs/pl/08-modele-blizniacze.md) | 66 modeli CXD90014, A6000 vs A6300, czemu 4K jest niemożliwe |
 | 09 | [Prior art](docs/pl/09-prior-art.md) | Kto już tą drogą szedł i gdzie się zatrzymał |
 | 10 | [Pytania otwarte](docs/pl/10-pytania-otwarte.md) | Co jeszcze nie wiadomo i jak to ugryźć |
@@ -39,6 +40,7 @@ Uporządkowana baza wiedzy o platformie ILCE-6000:
 | 16 | [Serwisówka](docs/pl/16-serwisowka.md) | Mapa arkuszy, kule i złącza debugowania oraz jak realnie okablowana jest migawka |
 | 17 | [Emulator i ISP](docs/pl/17-emulator-i-isp.md) | Co dodają maszyna QEMU a6000 i mapa ISP zweryfikowana na aparacie, i gdzie się kończą |
 | 18 | [CFW 3.93–4.23, WBI, film, wideo](docs/pl/18-cfw-wbi-film-wideo.md) | Co dodają seria CFW, warm-boot image, 38 looków filmowych i drugi tor emulacji, i gdzie się kończą |
+| — | [Referencja E-mount](docs/pl/e_mount_re.md) | Styki, punkty sondowania, UART serwisowy i jak zrzucić magistralę obiektywu |
 | — | [Źródła](docs/pl/99-zrodla.md) | Odnośniki z oceną wiarygodności |
 
 Surowsze, dłuższe notatki robocze (z których powstały oba zestawy) leżą w
@@ -58,18 +60,19 @@ Surowsze, dłuższe notatki robocze (z których powstały oba zestawy) leżą w
 | Logi DFE idą do **bufora RAM pod `0x0102D000`**, nie na UART | zweryfikowane |
 | **4K na A6000 jest niemożliwe** — kodek Beaune (`CXD4236`) jest tylko na płycie A6300 | zweryfikowane — service manuale + firmware |
 | A6000 i A6300 mają **ten sam DFE** (`IC6200 = CXD90027GF`); różni się tylko generacja firmware (2014 vs 2015) | zweryfikowane — service manuale |
-| Potwierdzenie ostrości z manualnym obiektywem jest nieosiągalne: aparat uzależnia AF od komunikatu o zdolnościach (`NID_LENS_INFORMATION`) przysłanego przez obiektyw | zweryfikowane — stringi w `libObj.so` |
+| Potwierdzenie ostrości z manualnym obiektywem jest nieosiągalne: aparat uzależnia AF od komunikatu o zdolnościach (`NID_LENS_INFORMATION`) przysłanego przez obiektyw, a `av-cam` odmawia skanu kontrastowego AF, dopóki obiektyw nie zaraportuje **typu 4** albo id `0x8019`. Wymuszenie tych flag, inhibicji w widoku i wyzerowanego deskryptora w emulatorze QEMU nie odblokowało AF-S/AF-C | zweryfikowane — stringi w `libObj.so`, analiza statyczna `av-cam`, przebiegi w emulatorze — patrz [07](docs/pl/07-obiektywy.md) |
 | **A6000 startuje w QEMU** z samego oficjalnego updatera; gamma ISP, matryca kolorów, saturacja, ostrość i gainy WB zmierzone na prawdziwym egzemplarzu 3.21, plus mody RAM-only: menu, Look i RAW 6 MP | raportowane przez zewnętrznego kontrybutora, nie przez autora — patrz [17](docs/pl/17-emulator-i-isp.md) |
 | **Migawka elektroniczna działa** na zewnętrznym CFW od 3.30, skalibrowana w firmware 3.77; pod tym CFW kamera nie odtwarza własnego wideo (FILM-PB-1) | raportowane przez zewnętrznego kontrybutora, jedna kamera — patrz [18](docs/pl/18-cfw-wbi-film-wideo.md) |
 
 ## Zawartość repozytorium
 
 ```
-docs/en/            dokumenty angielskie (01–18, 99)
+docs/en/            dokumenty angielskie (01–18, 99) + e_mount_re.md
 docs/pl/            polskie tłumaczenia tego samego zestawu
 docs/pl/raw/        oryginalne polskie notatki robocze (materiał źródłowy)
 tools/backup.py     CLI do Backup.bin: info / list / get / known / diff
 tools/apply-dfe-names.py   skrypt Ghidry odtwarzający nazwy symboli DFE
+tools/patch_focus_confirm.py   eksperymentalny patcher libObj (AF bez obiektywu; wynik negatywny)
 data/dfe-names.txt  83 nazwane procedury dfe.bin
 references/         lista źródeł w formie maszynowej
 ```
