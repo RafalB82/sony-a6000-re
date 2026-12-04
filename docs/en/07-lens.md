@@ -235,5 +235,13 @@ the Focus Mode tile stayed **MF** and did not open AF-S/AF-C. The remaining gate
 `av-cam` (lens state / AF start) or the view layer, not in `libObj`'s capability flags.
 The practical substitute without a motor is still Focus Peaking plus the magnifier.
 
+A second emulator attempt on the same day also forced `WrapperFocusMode::isInhOn` in
+both `wrapperFocusMode.so` and `viewUnified2.so` to return 1 (so the menu would not
+filter AF modes) and ran `adjstctl.elf 0x0404 0x0013` (`S_AF_ACT`). The Focus Mode tile
+still stayed **MF**, no AF-S/AF-C options appeared, and `S_AF_ACT` returned `res: 0x01`
+without a visible focus lock. The gate is therefore below `libObj` and the view
+wrapper: in `av-cam`'s lens state / AF engine, or in the descriptor that classifies the
+lens as manual.
+
 The experiment is kept as `tools/patch_focus_confirm.py`; it is a negative result, not
 a working mod.

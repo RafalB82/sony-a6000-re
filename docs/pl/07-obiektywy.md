@@ -236,5 +236,13 @@ pozostał **MF** i nie otworzył AF-S/AF-C. Pozostała bramka jest w `av-cam` (s
 obiektywu / start AF) albo w warstwie widoku, nie w flagach `libObj`. Praktyczny
 zamiennik bez silnika to nadal Focus Peaking plus lupa.
 
+Druga próba w emulatorze tego samego dnia wymusiła też `WrapperFocusMode::isInhOn`
+w `wrapperFocusMode.so` i `viewUnified2.so` na 1 (żeby menu nie filtrowało trybów AF)
+oraz uruchomiła `adjstctl.elf 0x0404 0x0013` (`S_AF_ACT`). Kafelek Focus Mode nadal
+pokazywał **MF**, opcje AF-S/AF-C się nie pojawiły, a `S_AF_ACT` zwrócił `res: 0x01`
+bez widocznego złapania ostrości. Bramka jest więc niżej niż `libObj` i wrapper widoku:
+w stanie obiektywu / silniku AF w `av-cam` albo w deskryptorze klasyfikującym obiektyw
+jako manualny.
+
 Eksperyment leży w `tools/patch_focus_confirm.py`; to wynik negatywny, nie działający
 mod.
