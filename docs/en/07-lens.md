@@ -313,3 +313,27 @@ rejection is the camera's lens state: `libObj`/view patches cannot create AF mod
 without a lens descriptor. This closes the "patch `libObj`/view" lane; the
 descriptor (section 5) is the remaining path.
 
+## 7. Lens-block injection test (2026-12-04)
+
+To find which descriptor field carries the lens type, the emulator's lens model was
+given a temporary test hook: blocks 7 and 8 could be overridden from files
+(`/tmp/opencode/lens7.bin`, `lens8.bin`; block 8 is 202 bytes, block 7 is 35). The
+hook was removed and QEMU rebuilt after the run.
+
+Test: block 8 = 202 × `0x04`, block 7 unchanged (power class 1), fresh boot from the
+patched NAND.
+
+Result:
+
+- `C_LM_LENS_TYPE` (`0x0404 0x00a7`) still returns `0x00`;
+- the Fn **Focus Mode** list still does not open;
+- the mount still reaches its communicating state.
+
+The type nibble read by `0x436e948c` is therefore not the single block-8 byte that
+the earlier runtime write targeted (`+0x4e`), and the block-7 power class is already
+1 in the stock emulated lens yet also yields type 0. The value is set elsewhere in
+the mount state machine / lens-id classification. Synthesising it needs the real
+layout of blocks 7/8 from an E-mount lens (logic-analyser capture or a dump of a
+live lens session); the emulator alone has no value to copy.
+
+

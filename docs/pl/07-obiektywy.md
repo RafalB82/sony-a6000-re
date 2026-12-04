@@ -313,3 +313,27 @@ Czyli inhibicja w widoku decyduje tylko o tym, czy żądanie zostanie *wysłane*
 Odrzucenie pochodzi od stanu obiektywu w aparacie: patche `libObj`/widoku nie
 tworzą trybów AF bez deskryptora obiektywu. To zamyka wątek „łataj `libObj`/widok”;
 pozostaje droga przez deskryptor (sekcja 5).
+
+## 7. Test wstrzykiwania bloków obiektywu (2026-12-04)
+
+Aby ustalić, które pole deskryptora niesie typ obiektywu, model obiektywu w
+emulatorze dostał tymczasowy hook: bloki 7 i 8 można było nadpisać z plików
+(`/tmp/opencode/lens7.bin`, `lens8.bin`; blok 8 = 202 bajty, blok 7 = 35). Po
+teście hook usunięto i QEMU przebudowano.
+
+Test: blok 8 = 202 × `0x04`, blok 7 bez zmian (klasa zasilania 1), świeży boot z
+zapatchowanego NAND.
+
+Wynik:
+
+- `C_LM_LENS_TYPE` (`0x0404 0x00a7`) nadal zwraca `0x00`;
+- lista **Focus Mode** w menu Fn nadal się nie otwiera;
+- mocowanie nadal osiąga stan komunikacji.
+
+Zatem typ czytany przez `0x436e948c` to nie ten pojedynczy bajt bloku 8, który
+wcześniej zapisaliśmy w RAM (`+0x4e`), a klasa zasilania z bloku 7 już w stockowym
+emulowanym obiektywie wynosi 1 i też daje typ 0. Wartość jest ustawiana gdzie
+indziej — w maszynie stanów mocowania / klasyfikacji po ID obiektywu. Do
+zsyntetyzowania potrzebny jest prawdziwy układ bloków 7/8 z obiektywu E-mount
+(zrzut z analizatora logiki albo dump sesji z żywym obiektywem); sam emulator nie
+ma skąd tej wartości wziąć.
