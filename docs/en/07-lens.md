@@ -160,6 +160,9 @@ byte by byte before building a lens emulator. The same model explains why the em
 never sees the periodic type-1 blocks 5/6: av-cam's AE control/apply job is not scheduled
 there, so aperture and focal length are never requested.
 
+The electrical reference (contacts, probe points, service UART) and a capture
+procedure are in [e_mount_re.md](e_mount_re.md).
+
 ## 4. Manual lens (no electronics): what is required, what is possible
 
 The decision point is in `lib/libObj.so` (`CamUser`/`CamMgr`). The body receives a

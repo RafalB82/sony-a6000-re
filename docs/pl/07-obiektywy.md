@@ -161,6 +161,9 @@ obiektywu zweryfikować jedną ramkę bajt po bajcie. Ten sam model tłumaczy, c
 emulator nigdy nie widzi periodycznych bloków type-1 5/6: zadanie AE control/apply
 w av-cam nie jest tam planowane, więc aperture i ogniskowa nie są nigdy zamawiane.
 
+Referencja elektryczna (styki, punkty sondowania, UART serwisowy) i procedura
+zrzutu są w [e_mount_re.md](e_mount_re.md).
+
 ## 4. Obiektyw manualny (bez elektroniki): co jest wymagane, co możliwe
 
 Punkt decyzyjny jest w `lib/libObj.so` (`CamUser`/`CamMgr`). Aparat dostaje strukturę
