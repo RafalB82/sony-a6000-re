@@ -81,6 +81,18 @@ So "first public A6000 emulation" ([09](09-prior-art.md) §8) holds for the **st
 machine; the 4.x/WBI lane is later, maintained by nicolvus, and its evidence and limits
 are in [18](18-cfw-wbi-film-video.md) §7.
 
+**Update 2026-12-11.** The 4.x lane is no longer experimental plumbing: it installs a
+`.dat` over a virtual USB cable (5 % → 100 %, `Done`), lets the BIS ladder seal its own
+`WBI1`, boots the CFW to the shooting screen and shoots (test JPEG 6000×4000), and it
+carries a per-subsystem fidelity audit — 20 rows, 0 `DIFIERE`, 2 `NO_VERIFICADO`
+(`docs/reports/emu-fidelidad.md`) — plus a divergence register
+(`docs/emu/DIVERGENCIAS.md`). The audit is blunt about the limits: of eleven subsystems
+**none is complete**, eight are partial, and **sensor/ISP and video are host stubs** — in
+the emulator a "photo" is a JPEG produced by the host and a clip is recorded by `ffmpeg`.
+So emulator PASS predicts the camera for boot, WBI sealing, `Backup`/NVRAM, the lens-bus
+frame and the NAND layout, and does **not** predict anything about Film, grain, NR,
+OpenGate or video. Their own rule follows: emulator PASS is necessary, not sufficient.
+
 ### What a synthetic NAND lacks
 
 The updater carries no per-unit data: protected `Backup.bin` calibration props
@@ -188,8 +200,8 @@ stay unreported. Whether the same block lengths hold on the A6000 was not checke
 
 - **This lane is 3.21 only.** Every address here is for that build; 3.25/3.30 (our docs
   12–14) are not covered, and the mods survive only until power-off (no SD auto-boot for
-  the A6000). The separate 4.x/WBI machine is another project ([18](18-cfw-wbi-film-video.md))
-  and does not extend any claim in this document.
+  the A6000). The separate 4.x/WBI machine is another project — scope, builds and limits in
+  [18](18-cfw-wbi-film-video.md) §11; it does not extend any claim in this document.
 - **No sensor, ISP or capture hardware model.** The ISP map is measured on the camera,
   not emulated; still capture is a simulation and its ARW holds no picture.
 - **No `sabin` execution.** The SA cores are HLE models with a ZIMA command hook.

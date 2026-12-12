@@ -82,6 +82,18 @@ Czyli „pierwsza publiczna emulacja A6000” ([09](09-prior-art.md) §8) dotycz
 **stock 3.21**; tor 4.x/WBI jest późniejszy, utrzymywany przez nicolvusa, a jego dowody
 i granice są w [18](18-cfw-wbi-film-wideo.md) §7.
 
+**Update 2026-12-11.** Tor 4.x nie jest już tylko eksperymentem: wgrywa `.dat`
+po wirtualnym kablu USB (5 % → 100 %, `Done`), pozwala drabince BIS zapieczętować własne
+`WBI1`, uruchamia CFW do ekranu zdjęciowego i robi zdjęcie (testowy JPEG 6000×4000), a do
+tego niesie audyt wierności per podsystem — 20 wierszy, 0 `DIFIERE`, 2 `NO_VERIFICADO`
+(`docs/reports/emu-fidelidad.md`) — i rejestr rozbieżności (`docs/emu/DIVERGENCIAS.md`).
+Audyt mówi wprost o granicach: z jedenastu podsystemów **żaden nie jest kompletny**,
+osiem jest częściowych, a **sensor/ISP i wideo to zaślepki po stronie hosta** — w
+emulatorze „zdjęcie” to JPEG hosta, a klip nagrywa `ffmpeg`. Czyli PASS w emulatorze
+przewiduje kamerę dla rozruchu, pieczętowania WBI, `Backup`/NVRAM, ramki magistrali
+obiektywu i układu NAND, a **nie** przewiduje niczego o Film, ziarno, NR, OpenGate i
+wideo. Stąd ich zasada: PASS w emulatorze jest konieczny, ale niewystarczający.
+
 ### Czego brakuje syntetycznemu NAND
 
 Updater nie niesie danych konkretnego egzemplarza: chronionych właściwości
@@ -192,8 +204,8 @@ A6000 — nie sprawdzono.
 
 - **Ten tor to tylko 3.21.** Każdy adres dotyczy tego builda; 3.25/3.30 (nasze dokumenty
   12–14) nie są pokryte, a mody żyją tylko do wyłączenia zasilania (brak SD auto-boot dla
-  A6000). Osobna maszyna 4.x/WBI to inny projekt ([18](18-cfw-wbi-film-wideo.md)) i nie
-  rozszerza żadnego twierdzenia z tego dokumentu.
+  A6000). Osobna maszyna 4.x/WBI to inny projekt — zakres, buildy i granice w
+  [18](18-cfw-wbi-film-wideo.md) §11; nie rozszerza żadnego twierdzenia z tego dokumentu.
 - **Brak modelu sensora, ISP i capture.** Mapa ISP jest zmierzona na aparacie, nie
   emulowana; still capture jest symulacją, a jego ARW nie zawiera obrazu.
 - **Brak wykonania `sabin`.** Rdzenie SA to modele HLE z hookiem komend ZIMA.
