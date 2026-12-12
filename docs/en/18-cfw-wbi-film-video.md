@@ -1,4 +1,4 @@
-# 18 — CFW 3.93–4.23: WBI, film, video, and a second emulator (2026-11/12)
+# 18 — CFW 3.93–4.35: WBI, film, video, and a second emulator (2026-11/12)
 
 This document records what happened in [`nicolvus/a6000-fw-decomp`](https://github.com/nicolvus/a6000-fw-decomp)
 after the 3.92 build that our [11](11-swd-recovery.md) §10 timeline ends on. It is their
@@ -23,6 +23,10 @@ camera, and only the BIONZ side has a proven recovery (SWD, [11](11-swd-recovery
 | 4.18 | same CPU context as the camera; USB install, WBI resume, hot OFF→ON | installed |
 | 4.19 / 4.20 | 4.19 resumes, then shuts down after ~20 s (`SUS_ERROR`); 4.20 fixes a fabricated battery in `upm.data` | 4.19 in camera; 4.20 **not tested in camera** (CAM-418) |
 | 4.21–4.23 | C8 icon fixes, PP/Film overlap fix | 4.22/4.23 tested **only in the emulator** (boot, menu, photo `DSC03046.JPG`); not in camera, and the icon-change sequence was not recorded |
+| 4.25–4.27 | one integrated package: Silent + Film/PP + Extra Fine + High ISO NR + Focus Bracket (stock AF motor) + Min.SS + icons | built; the 4.27 tar is byte-identical to the 4.25 build; accepted in the full machine |
+| 4.28–4.30 | `/usr`-only changes (PP ids as a list, N-of-M bracket series, grain table, icons replaced in place); a cut series no longer blocks Focus Bracket until power-off | `.dat` `aa29f7e9…`, verifier `todo_ok`; not installed in the camera |
+| 4.32–4.35 | Min.SS with ISO AUTO; the five 4.34 failures (E1–E5), fixed in 4.35 (among them the `0x67DC7E` gate and the cave base) | 4.35 `.dat` `1aafcfbf…`, verifier 40/40, installed and sealed over virtual USB in QEMU (1361 s) |
+| 4.35 + regression | the "humo" run (their `humo436` artefacts) is green 3/3: Min.SS, A→P with no `P`, Focus Bracket one pulse = one shot, the BIS ladder, Film/PP | QEMU only |
 
 ## 2. WBI: the warm-boot image is now part of the CFW
 
@@ -96,11 +100,22 @@ needs the camera; the 4.23 icon test was emulator-only.
 
 ## 6. Video: FILM-PB-1, and why open gate is impossible
 
-**FILM-PB-1 (open).** With the 3.93/4.0x CFWs, clips record and play on a PC, but the
-camera answers "Cannot display". Patched code was ruled out by bisection; the likely cause
-is the **PAL/NTSC selector** not matching the clip frame rate, and that setting is not
-exposed in this model's menu. The visible failure is `DMM Memory shortage` →
-`PB_DATA_ERROR`.
+**FILM-PB-1 (corrected and fixed, 2026-11-28…12-02).** Clips recorded and played on a PC
+while the camera answered "Cannot display". Two measurements overturned the first two
+explanations:
+
+- The A/B bisection isolates **one tar member**: the factory 3.21 tar **without
+  `nflasha5`** does not play video; the same tar with it does, and the other 71 members are
+  byte-identical. So the breakage is the **cold-boot path of stock 3.21** (Loader3 loads six
+  RAMCFG instead of two and restores no snapshot), not a patched byte. The PAL/NTSC
+  hypothesis was wrong twice: the camera logs `TvSystem is NTSC`, and a clip recorded by the
+  camera itself fails the same way.
+- The material cause is the **DMM map**: `DMM Memory shortage` → `PB_DATA_ERROR`. With the
+  nine corrected sizes written into live RAM the failing clip plays; the owner confirmed
+  playback on 4.12. From 4.16 = 4.15 + a sealed WBI1 the corrected map travels inside the
+  package, so playback survives reboots.
+
+Clips under the current CFW therefore play, provided the WBI carries the corrected map.
 
 **Open gate.** 6000×4000 movie is **ruled out** — the sensor delivers 14.98 Hz at full
 frame; the only firmware path would be 1440×960 (G112). This is consistent with
@@ -127,7 +142,7 @@ Both are separate from the stock-3.21 machine in [17](17-emulator-and-isp.md):
 
 | Document | Change |
 |---|---|
-| [09](09-prior-art.md) §6 | "electronic shutter not working" is obsolete: works since 3.30, calibrated 3.77, CFW up to 4.23 |
+| [09](09-prior-art.md) §6 | "electronic shutter not working" is obsolete: works since 3.30, calibrated 3.77, CFW up to 4.35 |
 | [11](11-swd-recovery.md) §10 | timeline extended past 3.92 |
 | [14](14-efcs-selector.md) §5a | Silent floor and constants from 3.77 |
 | [15](15-exposure-and-uniformity.md) | the r5 law there is the earlier fit; 3.77 supersedes the constant |
@@ -139,8 +154,8 @@ Both are separate from the stock-3.21 machine in [17](17-emulator-and-isp.md):
   1/1000 is physical; the 3.77 fit leaves a ±10 % exposure residual (the earlier PC-side
   scale carried ±20–25 %).
 - **No independent Darwin recovery.** BIONZ is recoverable over SWD; Darwin is not.
-- **Video is broken under the CFW** (FILM-PB-1); `iso` does not boot; `film` sticks
-  buttons.
+- **Video: was broken, root cause identified** (cold boot of stock 3.21 + DMM map, §6);
+  plays once the WBI carries the corrected map. `iso` does not boot; `film` sticks buttons.
 - **Generated indexes are not evidence.** `docs/OPEN-QUESTIONS.md` (805 relations) and
   `docs/CORRECTIONS.md` (957) are auto-exported with status `NO_VERIFICADO`; the
   dashboard counts documentation, not camera behaviour.
@@ -157,3 +172,67 @@ Both are separate from the stock-3.21 machine in [17](17-emulator-and-isp.md):
   `docs/gui/README.md`.
 - Reports behind [13](13-darwin-shutter-patch.md)–[15](15-exposure-and-uniformity.md):
   E25-10, E25-17, R54–R57, R82–R87.
+- `nicolvus/a6000-fw-decomp` (2026-12): `docs/STATE.md`, `knowledge/CURRENT.md` (10-12),
+  `docs/PENDIENTES.md`, `reports/film-pb-1-busqueda-decodificador-frio-20261128.md`,
+  `reports/film-pb-1-video-dmm-20261128.md`, `reports/correccion-matriz-fidelidad-20261210.md`,
+  `reports/auditoria-434-fallos-final-20261212.md`, `reports/humo-435-final-20261212.md`,
+  `docs/reports/emu-fidelidad.md`, `docs/emu/DIVERGENCIAS.md`,
+  `docs/capture/e26-r94-repos-estrella-delta.md`.
+
+## 11. Update: the series after 4.23 (2026-12)
+
+Between 2026-11-30 and 2026-12-11 the same project took the CFW series to **4.35** and moved
+most verification into the full-machine emulator. This section is the delta; §1–§9 describe
+the state as of 4.23.
+
+### 11.1 Builds 4.28–4.35
+
+| Build | Adds | State |
+|---|---|---|
+| 4.28 | the 4.27 package with six `/usr` files changed: PP ids as a list, the N-of-M bracket series (cave `0x264ED8…0x2650D8` of `libObj`), the grain table 0/20/50/100, icons replaced inside `image_cmn_169.uxc` | `.dat` `aa29f7e9…`, verifier `todo_ok` |
+| 4.29 / 4.30 | package audit; a cut bracket series no longer blocks Focus Bracket until power-off | QEMU and Unicorn only |
+| 4.32–4.34 | Min.SS with ISO AUTO; the AF gate `0x67DC7E` and the cave base under measurement; five failures accumulate (E1–E5) | QEMU only |
+| 4.35 | the five fixes: E1 ladder loop, E2 Min.SS with ISO AUTO, E3 A→P, E4 Focus Bracket, E5 Film looks; regression run (`humo436`) green 3/3 | `.dat` `1aafcfbf…`, 40/40, installs and seals in QEMU |
+
+**The camera itself** still runs build 3.93 `pp` in their `knowledge/CURRENT.md`
+(2026-12-10): every 4.2x/4.3x result above is emulator-only, and installing it awaits the
+owner's authorisation. This is their claim, not something we re-checked.
+
+### 11.2 Second correction: FILM-PB-1 is not a CFW bug
+
+See §6 (rewritten). The bisection, the NTSC log and the DMM fix are theirs; the playback on
+4.12 was confirmed by the camera's owner.
+
+### 11.3 New feature work behind the same series
+
+- **Focus Bracket** — stock AF motor, one pulse = one shot; an N-shot series exists since
+  4.28; the series of 3 is `NO_VERIFICADO` because the consumer of `(0x3100, 0x750a)` is not
+  in the image, and the CMP that re-arms the tick waits for a `0x9502 = 0xF000` reply.
+- **Self-timer chain** (`pvt_ActionSelfTimer`) — `[+0x19c] = 2` is written by the object
+  constructor, not by the key press.
+- **Eye AF** — byte patch `av-cam 0x437b723c` (`bne` → `nop`), inside a CFW, not installed.
+- **ISO expansion** (the 51200 chain), **Min.SS**, **High ISO NR off**, **OpenGate 1440×960**
+  (build `og` 3.96) and a **de-squeeze** userland tool that rewrites `pasp` to 27:32 in the
+  MP4 without re-encoding.
+- **Film in video** gets the same look; the neutral recipe travels in the package
+  (`viewUnified2.so+0x7D7FA0`, `i16[41][9]`, 0 differences).
+- **NR is greyed while Silent is ON** and comes back when Silent is turned off (`e26-r94`) —
+  a menu-exclusion layer, not a hardware limit.
+
+### 11.4 The emulator is now the main bench — and it says what it cannot predict
+
+The full machine has a per-subsystem fidelity audit (their `docs/reports/emu-fidelidad.md`:
+20 rows, 0 `DIFIERE`, 2 `NO_VERIFICADO`) and a divergence register
+(`docs/emu/DIVERGENCIAS.md`). Of eleven subsystems **none is complete**, eight are partial,
+and **sensor/ISP and video are host stubs**: a QEMU "photo" is a host JPEG, so Film, grain,
+NR, OpenGate and video tests do not predict the camera. What does predict it: boot, WBI
+sealing, `Backup`/NVRAM, the lens-bus frame and the NAND layout.
+
+### 11.5 What they say about this repository
+
+Their audit of 2026-12-07 (`docs/capture/e26-r94-repos-estrella-delta.md` §2.5) reads this
+repository at `f6df727` and lists the `av-cam` AF gate (`0x435454b2`, `0x43adaaac`,
+`0x436e948c`) and the A5000 1.10 lens frame. It confirms that patching the gate does not
+unlock focus mode — the UI reads another copy of the lens state — and notes that the frame
+was **not re-checked on 3.21**. It also states that documents 17 and 18 summarise their work
+and add no new data.
