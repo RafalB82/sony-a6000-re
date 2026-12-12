@@ -7,6 +7,13 @@ synthesise a lens descriptor.
 Labels: `[S]` static analysis / reverse engineering, `[H]` measured on hardware,
 `[?]` not established.
 
+> **Provenance note (2026-12).** The frame layout and the block-length table in §2 come
+> from a **reference body — ILCE-5000, firmware 1.10** — and were **not re-found in A6000
+> 3.21**: an external audit of this repository says so explicitly, while using the same
+> note to build the lens model of the A6000 QEMU machine. Treat the electrical data in §1
+> (measured on an A6000) as hardware fact and the protocol constants in §2 as 1.10 until
+> someone captures them on a 3.21 body.
+
 ## 1. Body-side contacts
 
 Viewed from the rear of a lens, pin 1 → 10. Pin numbering and functions are from

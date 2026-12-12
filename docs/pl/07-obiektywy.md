@@ -294,6 +294,11 @@ bloku 7/8 dającego typ 4 albo zebrać bloki z prawdziwego obiektywu. Jeżeli de
 typu 4 sprawi, że UI zaproponuje AF-S/AF-C, patch firmware musi zsyntetyzować ten
 deskryptor (albo jego pole typu) po zamontowaniu — a nie łatać `libObj`.
 
+**Niezależna kontrola (2026-12).** Ich audyt tego repozytorium
+(`e26-r94-repos-estrella-delta.md` §2.5) dochodzi do tego samego wniosku ze swojej strony:
+patchowanie tych samych trzech adresów nie odblokowuje trybu ostrości, bo UI czyta inną
+kopię stanu obiektywu. Żadne twierdzenie z tej sekcji nie zostało obalone.
+
 ## 6. Inhibicja w warstwie widoku nie jest bramką (2026-12-04, druga próba)
 
 `WrapperFocusMode::isInhOn` (`wrapperFocusMode.so` `0x14b2`, duplikat w

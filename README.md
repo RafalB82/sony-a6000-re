@@ -40,7 +40,7 @@ A structured knowledge base about the ILCE-6000 platform:
 | 15 | [Exposure and uniformity](docs/en/15-exposure-and-uniformity.md) | What the silent shutter really gives: 7 ms, 15.2 µs/row, 61 ms readout, and the RAM fix |
 | 16 | [Service manual](docs/en/16-service-manual.md) | Sheet map, debug balls and connectors, and how the shutter is actually wired |
 | 17 | [Emulator and ISP](docs/en/17-emulator-and-isp.md) | What the a6000 QEMU machine and the camera-verified ISP map add, and where they stop |
-| 18 | [CFW 3.93–4.23, WBI, film, video](docs/en/18-cfw-wbi-film-video.md) | What the CFW series, warm-boot image, 38 film looks and the second emulator lane add, and where they stop |
+| 18 | [CFW 3.93–4.35, WBI, film, video](docs/en/18-cfw-wbi-film-video.md) | What the CFW series, warm-boot image, 38 film looks and the second emulator lane add, and where they stop |
 | — | [E-mount electrical reference](docs/en/e_mount_re.md) | Contacts, probe points, service UART, and how to capture the lens bus |
 | — | [Sources](docs/en/99-sources.md) | References with a credibility grade per source |
 
@@ -63,7 +63,7 @@ Polish originals (working notes, longer and messier) live in
 | A6000 and A6300 share the **same DFE part** (`IC6200 = CXD90027GF`); only the firmware generation differs (2014 vs 2015) | verified — service manuals |
 | Focus confirmation with a dumb manual lens is unreachable: the body gates AF on a capability message (`NID_LENS_INFORMATION`) sent by the lens, and `av-cam` refuses the contrast-AF scan unless the lens reports **type 4** or the `0x8019` id. Forcing those flags, the view inhibit and a zero-filled lens descriptor in the QEMU emulator did not unlock AF-S/AF-C | verified — strings in `libObj.so`, `av-cam` static analysis, emulator runs — see [07](docs/en/07-lens.md) |
 | **A6000 boots in QEMU** from the official updater alone; ISP gamma, colour matrix, saturation, sharpness and WB gains were measured on a real 3.21 body, with RAM-only menu, Look and 6 MP-RAW mods | reported by an external contributor, not by the author — see [17](docs/en/17-emulator-and-isp.md) |
-| The **electronic shutter works** on the external CFW since 3.30, calibrated in firmware 3.77; under that CFW the camera cannot play its own video (FILM-PB-1) | reported by an external contributor, one camera — see [18](docs/en/18-cfw-wbi-film-video.md) |
+| The **electronic shutter works** on the external CFW since 3.30, calibrated in firmware 3.77; the CFW series is now at 4.35, and video playback — once "FILM-PB-1" — was traced to the cold boot of stock 3.21 plus a wrong DMM map, not to a patch; it plays with the corrected map | reported by an external contributor, one camera — see [18](docs/en/18-cfw-wbi-film-video.md) §6/§11 |
 
 ## Repository contents
 
