@@ -195,7 +195,7 @@ SWD" were dropped — no mechanism, not just risk.
   reachable, whether the eFuse blocks *writing* through the port, and any external
   NAND dump.
 
-## 10. After the recovery: where the camera stands now (updated 2026-11-25)
+## 10. After the recovery: where the camera stands now (updated 2026-12-12)
 
 The 03-11 recovery was not the end of the experiments — since then the same camera went
 through:
@@ -212,6 +212,7 @@ through:
 | 29-11 | — (offline) | downgrade guards: `dat4`, `--reflash`, VERSKIP (R92) |
 | 30-11 | 4.16 → 4.20 | 4.16 defective (`ACTLR = 0`, no SMP); 4.18 installs and resumes; 4.19/4.20 = the CAM-418 shutdown |
 | 01–03-12 | 4.21–4.23 | icon and PP/Film overlap fixes; emulator-only test; FILM-11 compares 38 looks on real shots |
+| 04–11-12 | 4.25–4.35 | one integrated package (Silent, Film/PP, Extra Fine, NR, Focus Bracket, Min.SS); 4.28 `/usr`-only; 4.35 fixes five emulator failures and passes the `humo436` regression 3/3. Their `knowledge/CURRENT.md` still shows the camera on 3.93 `pp`; the 4.2x/4.3x line is emulator-verified |
 
 Two observations matter for this document. First, **the SWD route turned out to be
 reusable**: CFW installs sometimes hit a Darwin NG (`0x1063` at 45 %) and at least once
@@ -219,8 +220,8 @@ the camera was rescued again by the SWD-forced updater (Film build 3.95, 24-11).
 SWD on the camera now also serves as a **diagnostic console** — NVRAM reads, kernel logs
 via AHB-AP (CAM-394), measuring patch state in RAM — not only for rescue.
 
-The CFW line did not stop at 3.92: the WBI, film and video work through 4.23 is
-summarised in [18](18-cfw-wbi-film-video.md).
+The CFW line did not stop at 3.92: the WBI, film and video work through 4.35 — including
+the corrected video diagnosis — is summarised in [18](18-cfw-wbi-film-video.md).
 
 If you want to go further, their reports after 03-11:
 [R54](https://github.com/nicolvus/a6000-fw-decomp/blob/main/docs/capture/e26-r54-paquete-330-envio-pkt0e.md),

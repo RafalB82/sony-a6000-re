@@ -293,6 +293,11 @@ return a non-zero block 7/8 that yields type 4, or capture a real lens's blocks.
 a type-4 descriptor makes the UI offer AF-S/AF-C, the firmware patch has to
 synthesise that descriptor (or its type field) after mount — not patch `libObj`.
 
+**Independent check (2026-12).** Their audit of this repository
+(`e26-r94-repos-estrella-delta.md` §2.5) reaches the same conclusion from their own side:
+patching the same three addresses does not unlock focus mode because the UI reads another
+copy of the lens state. No claim in this section was overturned.
+
 ## 6. The view-layer inhibit is not the gate (2026-12-04, second pass)
 
 `WrapperFocusMode::isInhOn` (`wrapperFocusMode.so` `0x14b2`, duplicated in

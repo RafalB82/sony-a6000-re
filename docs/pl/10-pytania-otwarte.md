@@ -32,6 +32,18 @@
    Wi-Fi, NFC, USB i głośnikiem. Brak modelu sensora/ISP, więc capture jest symulowany;
    patrz [17](17-emulator-i-isp.md) i [09](09-prior-art.md) §8.
 
+### 1a. Zamknięte, skorygowane lub otwarte na nowo od 28-11-2026
+
+| Pytanie | Stan | Gdzie |
+|---|---|---|
+| Dlaczego odtwarzanie wideo zawodzi? | **zamknięte**: zimny start stock 3.21 bez `nflasha5` + zła mapa DMM; gra, gdy WBI niesie poprawioną mapę | [18](18-cfw-wbi-film-wideo.md) §6 |
+| Czy czarny EFCS to błąd patcha? | **zamknięte**: nie — fizyczny, także na czystym Sony; strata ≈1,0–1,25 ms i pionowy gradient | [13](13-patch-darwina.md) §9, [14](14-selektor-efcs.md) §5a |
+| Czy manualny obiektyw dostanie potwierdzenie ostrości? | **zamknięte (negatywnie)**, i niezależnie sprawdzone przez ich audyt: UI czyta inną kopię stanu obiektywu | [07](07-obiektywy.md) |
+| Kto konsumuje `(0x3100, 0x750a)`? | **otwarte** — rearm ticku Focus Bracket czeka na odpowiedź, której nie ma w obrazie | [18](18-cfw-wbi-film-wideo.md) §11.3 |
+| Czy kamera woła `pvt_ActionExeCaptureStart` przy fizycznym S2? | **otwarte** — brak pomiaru fizycznego | tamże |
+| Stałe ISO 25 600 dla modelu AE | **otwarte** — nie ma id Backup dla ISO | tamże |
+| Czy ramka obiektywu z A5000 1.10 obowiązuje na 3.21? | **otwarte** — nie sprawdzone ponownie; emulator i tak jej używa | [17](17-emulator-i-isp.md) §4 |
+
 ## 2. Zastosowana metodyka
 
 Wszystko pochodzi z analizy statycznej plików:

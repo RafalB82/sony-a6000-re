@@ -192,7 +192,7 @@ brak mechanizmu, nie tylko ryzyko.
   `CN4906`, czy eFuse blokuje *zapis* przez port, oraz jakikolwiek zewnętrzny zrzut
   NAND.
 
-## 10. Po odzysku: jak aparat wygląda dalej (akt. 25-11-2026)
+## 10. Po odzysku: jak aparat wygląda dalej (akt. 12-12-2026)
 
 Odzysk z 03-11 nie był końcem eksperymentów — od tego czasu ta sama kamera przeszła przez:
 
@@ -208,6 +208,7 @@ Odzysk z 03-11 nie był końcem eksperymentów — od tego czasu ta sama kamera 
 | 29-11 | — (offline) | guardy downgrade: `dat4`, `--reflash`, VERSKIP (R92) |
 | 30-11 | 4.16 → 4.20 | 4.16 wadliwy (`ACTLR = 0`, bez SMP); 4.18 instaluje i reanuduje; 4.19/4.20 = wyłączenie CAM-418 |
 | 01–03-12 | 4.21–4.23 | poprawki ikon i nakładania PP/Film; test tylko w emulatorze; FILM-11 porównuje 38 looków na prawdziwych zdjęciach |
+| 04–11-12 | 4.25–4.35 | jeden zintegrowany pakiet (Silent, Film/PP, Extra Fine, NR, Focus Bracket, Min.SS); 4.28 tylko `/usr`; 4.35 naprawia pięć błędów emulatora i przechodzi regresję `humo436` 3/3. Ich `knowledge/CURRENT.md` nadal pokazuje aparat na 3.93 `pp`; linia 4.2x/4.3x jest zweryfikowana w emulatorze |
 
 Dwie obserwacje ważne dla tego dokumentu. Po pierwsze, **droga SWD okazała się
 wielokrotnego użytku**: przy instalacjach CFW zdarzały się NG Darwina (`0x1063` na 45 %)
@@ -216,8 +217,8 @@ i co najmniej raz aparat został ponownie odratowany przez SWD-forced updater
 diagnostyczną** — odczyt NVRAM, logi kernela przez AHB-AP (CAM-394), pomiar stanu patchy
 w RAM — a nie tylko do ratunku.
 
-Linia CFW nie skończyła się na 3.92: praca nad WBI, filmem i wideo do 4.23 jest
-podsumowana w [18](18-cfw-wbi-film-wideo.md).
+Linia CFW nie skończyła się na 3.92: praca nad WBI, filmem i wideo do 4.35 — wraz ze
+skorygowaną diagnozą wideo — jest podsumowana w [18](18-cfw-wbi-film-wideo.md).
 
 Ich raporty po 03-11, jeśli chcesz iść dalej: [R54](https://github.com/nicolvus/a6000-fw-decomp/blob/main/docs/capture/e26-r54-paquete-330-envio-pkt0e.md),
 [R56](https://github.com/nicolvus/a6000-fw-decomp/blob/main/docs/capture/e26-r56-paquete-333-envio-inline.md),

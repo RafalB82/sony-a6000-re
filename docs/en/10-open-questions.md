@@ -35,6 +35,18 @@
    Wi-Fi, NFC, USB and speaker. No sensor/ISP model, so capture is simulated; see
    [17](17-emulator-and-isp.md) and [09](09-prior-art.md) §8.
 
+### 1a. Closed, corrected or re-opened since 2026-11-28
+
+| Question | State | Where |
+|---|---|---|
+| Why does video playback fail? | **closed**: cold boot of stock 3.21 without `nflasha5` + wrong DMM map; plays once the WBI carries the corrected map | [18](18-cfw-wbi-film-video.md) §6 |
+| Is EFCS blackness a patch bug? | **closed**: no — physical, also on stock Sony; ≈1.0–1.25 ms loss and a vertical gradient | [13](13-darwin-shutter-patch.md) §9, [14](14-efcs-selector.md) §5a |
+| Can a manual lens get focus confirmation? | **closed (negative)**, and independently re-checked by their audit: the UI reads another copy of the lens state | [07](07-lens.md) |
+| Who consumes `(0x3100, 0x750a)`? | **open** — the Focus Bracket tick re-arm waits for a reply that is not in the image | [18](18-cfw-wbi-film-video.md) §11.3 |
+| Does the camera call `pvt_ActionExeCaptureStart` on a physical S2? | **open** — physical measurement pending | idem |
+| A fixed ISO 25 600 for the AE model | **open** — there is no Backup id for ISO | idem |
+| Does the lens frame from the A5000 1.10 hold on 3.21? | **open** — not re-checked; the emulator uses it anyway | [17](17-emulator-and-isp.md) §4 |
+
 ## 2. Method used
 
 Everything here came from static analysis of files:

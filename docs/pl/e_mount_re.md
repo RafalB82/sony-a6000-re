@@ -6,6 +6,13 @@ zsyntetyzować deskryptor obiektywu.
 
 Oznaczenia: `[S]` analiza statyczna / RE, `[H]` pomiar na sprzęcie, `[?]` nieustalone.
 
+> **Nota proweniencji (2026-12).** Layout ramki i tabela długości bloków w §2 pochodzą z
+> **ciała referencyjnego — ILCE-5000, firmware 1.10** — i **nie zostały odnalezione w A6000
+> 3.21**: zewnętrzny audyt tego repozytorium mówi to wprost, jednocześnie używając tej
+> samej notatki do zbudowania modelu obiektywu w maszynie QEMU A6000. Dane elektryczne z §1
+> (zmierzone na A6000) traktować jako fakt sprzętowy, a stałe protokołu z §2 jako 1.10,
+> dopóki ktoś nie zrzuci ich z ciała 3.21.
+
 ## 1. Styki w korpusie
 
 Patrząc od tyłu obiektywu, piny 1 → 10. Numeracja i funkcje pochodzą ze zrzutów

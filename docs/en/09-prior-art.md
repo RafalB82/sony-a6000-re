@@ -83,8 +83,9 @@ a bilingual wiki, and firmware `.dat` packages in GitHub releases.
 | **`nflasha3` recompressed** | Their 3.25 bricked the camera; cause found offline (TPZL sector residue + wrong record geometry) and fixed in 3.25c | the single most useful thing in the repo: the decompressor's format constraints |
 | **SWD recovery** | Bricked camera recovered by forcing one CPU register during boot; the factory updater then installed official 3.26 | see [11-swd-recovery.md](11-swd-recovery.md) |
 | **Electronic shutter** | Works since **3.30** (inline `pkt[0x0e]` + Darwin gate); the exposure was calibrated in firmware **3.77** | **works**, on one camera; calibration supersedes the earlier r5 fit — see [18](18-cfw-wbi-film-video.md) |
-| **CFW series and WBI** | 3.93 (one build per feature) through 4.23; 4.11/4.12 carry a sealed warm-boot image and resume from it; a downgrade needs `--reflash` or a `dat4` write | new territory: nothing comparable exists for this body |
-| **Video under CFW** | FILM-PB-1: clips record and play on a PC, the camera answers "Cannot display"; 6000×4000 open gate is ruled out (sensor 14.98 Hz) | **open**, likely the PAL/NTSC selector that the menu does not expose |
+| **CFW series and WBI** | 3.93 (one build per feature) through **4.35**; 4.11/4.12 carry a sealed warm-boot image and resume from it; a downgrade needs `--reflash` or a `dat4` write | new territory: nothing comparable exists for this body |
+| **Video under CFW** | FILM-PB-1 explained: not the patch but the **cold boot of stock 3.21** plus a wrong **DMM map**; it plays with the corrected map (owner-confirmed). 6000×4000 open gate is ruled out (sensor 14.98 Hz); a 1440×960 "og" build exists | **closed**; see [18](18-cfw-wbi-film-video.md) §6/§11 |
+| **Their audit of this repository** | 2026-12-07 audit reads us at `f6df727`, lists the `av-cam` AF gate and the A5000 1.10 lens frame, confirms the negative focus result and notes the frame was not re-checked on 3.21 | useful third-party check of [07](07-lens.md); no claim of ours was overturned |
 | **Legal** | They publish Sony `.dat` (213 MB each) with an explicit note that they hold no licence | redistribution risk is theirs, not ours |
 
 Also worth knowing: their E25-10 measured row-by-row exposure without the rear curtain

@@ -82,8 +82,9 @@ dwujęzyczna wiki i pakiety `.dat` w release'ach GitHuba.
 | **Rekompresja `nflasha3`** | Ich 3.25 uceglił aparat; przyczyna znaleziona offline (reszta sektora TPZL + zła geometria rekordów) i naprawiona w 3.25c | najcenniejsza rzecz w repo: ograniczenia formatu dekompresora |
 | **Odzysk po SWD** | Uceglony aparat odzyskany przez wymuszenie jednego rejestru CPU podczas bootu; fabryczny updater wgrał oficjalne 3.26 | patrz [11-odzysk-swd.md](11-odzysk-swd.md) |
 | **Migawka elektroniczna** | Działa od **3.30** (inline `pkt[0x0e]` + bramka Darwina); ekspozycja skalibrowana w firmware **3.77** | **działa**, na jednej kamerze; kalibracja zastępuje wcześniejsze dopasowanie r5 — patrz [18](18-cfw-wbi-film-wideo.md) |
-| **Seria CFW i WBI** | 3.93 (jedna build na funkcję) do 4.23; 4.11/4.12 niosą zapieczętowany warm-boot image i reanudują z niego; downgrade wymaga `--reflash` albo zapisu `dat4` | nowy teren: nic porównywalnego nie istnieje dla tego modelu |
-| **Wideo pod CFW** | FILM-PB-1: klipy nagrywają się i grają na PC, kamera odpowiada „Cannot display”; open gate 6000×4000 wykluczony (sensor 14,98 Hz) | **otwarte**, prawdopodobnie selektor PAL/NTSC, którego nie ma w menu |
+| **Seria CFW i WBI** | 3.93 (jedna build na funkcję) do **4.35**; 4.11/4.12 niosą zapieczętowany warm-boot image i reanudują z niego; downgrade wymaga `--reflash` albo zapisu `dat4` | nowy teren: nic porównywalnego nie istnieje dla tego modelu |
+| **Wideo pod CFW** | FILM-PB-1 wyjaśnione: nie patch, tylko **zimny start stock 3.21** i zła **mapa DMM**; gra z poprawioną mapą (potwierdzone przez właściciela). Open gate 6000×4000 wykluczony (sensor 14,98 Hz); istnieje build „og” 1440×960 | **zamknięte**; patrz [18](18-cfw-wbi-film-wideo.md) §6/§11 |
+| **Ich audyt naszego repo** | audyt z 07-12-2026 czyta nas na `f6df727`, wymienia bramę AF w `av-cam` i ramkę obiektywu z A5000 1.10, potwierdza negatywny wynik i zaznacza, że ramki nie sprawdzono ponownie na 3.21 | przydatna zewnętrzna kontrola [07](07-obiektywy.md); żadne nasze twierdzenie nie zostało obalone |
 | **Prawo** | Publikują `.dat` Sony (po 213 MB) z jawną notą, że nie mają licencji | ryzyko redystrybucji jest ich, nie nasze |
 
 Warto też wiedzieć: ich E25-10 zmierzył ekspozycję wiersz po wierszu bez tylnej
