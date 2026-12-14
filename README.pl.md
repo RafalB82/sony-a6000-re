@@ -42,6 +42,7 @@ Uporządkowana baza wiedzy o platformie ILCE-6000:
 | 17 | [Emulator i ISP](docs/pl/17-emulator-i-isp.md) | Co dodają maszyna QEMU a6000 i mapa ISP zweryfikowana na aparacie, i gdzie się kończą |
 | 18 | [CFW 3.93–4.35, WBI, film, wideo](docs/pl/18-cfw-wbi-film-wideo.md) | Co dodają seria CFW, warm-boot image, 38 looków filmowych i drugi tor emulacji, i gdzie się kończą |
 | 19 | [Sterowanie a6100 przez LAN](docs/pl/19-sony-remote-lan.md) | Darmowa bramka OpenWrt STA + NAT do AP `DIRECT-xxxx` kamery; pełna inwentaryzacja API, sterowanie ekspozycją i zoomem, sprawdzone na sprzęcie; §8 zapisuje negatywny wynik na A6000 dla wariantu „kamera wchodzi do LAN" |
+| 20 | [A6000 jako klient LAN: sterowanie po HTTP z aplikacji](docs/pl/20-lan-control-app.md) | Aplikacja PMCA, która nie dotyka Wi-Fi: podgląd, HTTP na `:10000`, ISO/migawka/tryb ekspozycji i przysłona przez `CameraEx`, oraz pięć rzeczy, które to body odrzuca |
 | — | [Referencja E-mount](docs/pl/e_mount_re.md) | Styki, punkty sondowania, UART serwisowy i jak zrzucić magistralę obiektywu |
 | — | [Źródła](docs/pl/99-zrodla.md) | Odnośniki z oceną wiarygodności |
 
