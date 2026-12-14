@@ -178,6 +178,78 @@ stops the gadget (`UsbCtrl_StopGadgetBusPower`) and notifies UPM; A6000 has neit
 `libBusPower.so` nor `libUsbChargingApp.so` nor `k_upm_is_usb_power_supply`. For a clean
 stream use the LAN app / HDMI OSD off ([20](20-lan-control-app.md)).
 
+### 4.5 Runtime bypass of the USB mode screen (hot-plug) [HW]
+
+The USB screen can be suppressed at runtime without flashing, at least when the cable is
+plugged after Android/helper startup. It is a RAM patch to kernel text, applied by an
+invisible helper APK (`com.rafal.tweakboot`) that is started on the Sony boot broadcast
+`com.android.server.DAConnectionManagerService.BootCompleted` (standard `BOOT_COMPLETED`
+was not delivered to Tweak on this body). Everything lives in RAM and is reloaded by the
+helper after every boot; nothing is written to the compressed `/usr` or `/system`
+partitions.
+
+**How the screen is triggered.** On VBUS/CID changes the kernel runs `event_vbus_exec`
+(`0x401dab30`) and `event_cid_exec` (`0x401da984`). Besides calling
+`usb_event_add_queue` (`0x401da4a0`), both run the registered OTG driver callback through
+`blx r3` (`0x401dac04` in `event_vbus_exec`, `0x401daa40` in `event_cid_exec`). The
+registered `usb_portMonitor` module posts an OSAL message (queue id `0x00e942cd`, also
+present in `libUsbControl.so`) to userland `UsbControl`; its FSM then opens
+`/usr/share/app/viewUsbMTP.uxc` in `im.elf`. `/dev/usb/event` is a second, parallel path.
+
+**Tested kernel patch set.** Kernel virtual `0x40000000` maps to physical `0x80000000`
+(`physical = virtual + 0x40000000`), so the A6000 3.21 kernel text words are written via
+`/dev/mem` at:
+
+| Virtual | Physical | Word | Effect |
+|---|---|---|---|
+| `0x401dac88` | `0x801dac88` | `0xe1a00000` | NOP `bl usb_event_add_queue` in `event_vbus_exec` |
+| `0x401dac04` | `0x801dac04` | `0xe1a00000` | NOP `blx r3` driver callback in `event_vbus_exec` |
+| `0x401daa40` | `0x801daa40` | `0xe1a00000` | NOP `blx r3` driver callback in `event_cid_exec` |
+| `0x401da4a0` | `0x801da4a0` | `0xe3a00000` | `mov r0, #0` — `usb_event_add_queue` no-op |
+| `0x401da4a4` | `0x801da4a4` | `0xe12fff1e` | `bx lr` (return 0) |
+
+The offsets are specific to the A6000 3.21 kernel; re-derive them from `/proc/kallsyms`
+and the live text before using this on another firmware. The write is effective
+immediately (verified by a temporary `sys_getpid` patch; it was restored). After the full
+patch set, `viewUsbMTP.uxc` is absent from `/proc/148/maps` on hot-plug and the camera
+keeps the normal UI. Earlier partial patches (`event_vbus_exec` callback/queue only) still
+let the screen through via the `event_cid_exec` callback, so all four sites are needed.
+
+**Helper behaviour.** The helper keeps its autoboot flag in the persistent vfat file
+`/data/local/tmp/tweakboot_enabled` (`/data/data` is on `ram8`; a forced reboot restored
+an older snapshot there and lost Tweak/helper preferences). On the boot broadcast it reads
+that flag, applies the four kernel patches with a bundled static `mempatch` asset, starts
+Wi-Fi, `telnetd`, and `adbd`, and applies `USB_CHG_IC_SET` with the bundled `adjseq.elf`
+plus the stock `/usr/bin/adjstctl.elf` (same order as §4.4). Logs: `/tmp/usbpatch.log`,
+`/tmp/usbchg.log`. Tweak's ADB switch was taught to also look for the helper's
+`libadbd.so` path (`/data/lib/com.rafal.tweakboot/lib/libadbd.so`), otherwise it showed
+ADB off while port 5555 was alive.
+
+**Verified procedure [HW].** Power the camera on **without** USB, wait until Wi-Fi/helper
+are up (BootCompleted is about 11 s after Android boots; Wi-Fi association can take longer),
+then plug the USB cable: the MTP / *Check the connected device* screen does not appear and
+USB power stays on. If the cable is already connected at power-on, the first VBUS/CID
+events reach `im.elf` (~1.4 s) before the helper runs (~11 s), the USB screen appears, and
+the keypad does not dismiss it (power cycle required). So the current working recipe is
+**boot unplugged, then plug in after the helper has started**. The battery must have
+enough charge for the boot; with the camera off, USB charging works (~1.5 A).
+
+**Deferred work — early boot hook.** To cover boot with the cable already connected, the
+kernel must be patched before `im.elf` starts. The intended path was init's own
+`/setting/mode/dmode` + `/setting/env.txt` hook: on host/QEMU `sbin/init` reads
+`/setting/mode/dmode`, sets `is_oreore_env`, reads `/setting/env.txt`, calls `putenv`
+before launching bootin, and a `/tmp/im.elf` wrapper invoking `mempatch` then
+`exec /usr/bin/im.elf` receives `PATH=/tmp:...` and `TWEAKBOOT=1`. On the physical camera
+this did not happen: `/proc/1/environ` and `/proc/134/environ` show the default `PATH` and
+no `TWEAKBOOT`; `dmode=3k` produced no `LD_PRELOAD` in bootin's environment, although the
+files were present on mounted `/setting`. Investigate whether the actually booted initrd
+comes from the WBI/another image, or why `check_mode_file` does not see
+`/setting/mode/dmode` before `check_oreore2`; another early hook or a controlled raw
+partition edit would need a recovery plan. Current leftovers for that investigation:
+`/setting/env.txt` (only `PATH=...` + `TWEAKBOOT=1`), `/tmp/im.elf`,
+`/tmp/mempatch`; `dmode` is restored to `3`. A clean permanent USB Power Supply mode
+(data disconnected like the A6300) is still the separate porting work in §6.
+
 ## 5. Emulator [E]
 
 The `sony-a6000` QEMU machine (external `a6000-qemu` lineage, doc [17](17-emulator-and-isp.md))
@@ -245,10 +317,12 @@ The NAND is opened with `nand-snapshot=on`; guest writes are discarded.
 ## 8. What to do instead
 
 For streaming the camera can run from USB **without flashing** with the order in §4.4
-(`0x02 0x0a 0x00`, non-charging, limit 1500 mA); the caveats are that it must be re-applied
-after every power cycle and that the camera still shows its USB mode screen. A **dummy
-NP-FW50** (Sony AC-PW20 or a USB-C PD dummy) avoids the USB stack and the mode screen
-entirely. A charger also adds Wi-Fi latency (15 → 137 ms average ping in one measurement).
+(`0x02 0x0a 0x00`, non-charging, limit 1500 mA); the helper in §4.5 re-applies it at boot
+and suppresses the A6000 USB mode screen on hot-plug. The current tested recipe is: boot
+without USB, wait for Wi-Fi/helper, then plug USB (§4.5); boot with USB already connected
+still needs the deferred early-boot hook. A **dummy NP-FW50** (Sony AC-PW20 or a USB-C PD
+dummy) avoids the USB stack and the mode screen entirely. A charger also adds Wi-Fi
+latency (15 → 137 ms average ping in one measurement).
 
 For a permanent USB Power Supply mode or a data-disconnected screen like A6300, the next
 useful step is a port study of `libBusPower.so` / `libUsbChargingApp.so` and the
