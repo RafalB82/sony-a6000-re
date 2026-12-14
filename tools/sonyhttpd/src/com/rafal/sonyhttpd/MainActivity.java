@@ -1,0 +1,528 @@
+package com.rafal.sonyhttpd;
+
+import android.app.Activity;
+import android.graphics.Color;
+import android.hardware.Camera;
+import android.os.Bundle;
+import android.os.Handler;
+import android.util.Log;
+import android.view.Gravity;
+import android.view.SurfaceHolder;
+import android.view.SurfaceView;
+import android.widget.FrameLayout;
+import android.widget.TextView;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.lang.reflect.Method;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/**
+ * Live view + OSD + HTTP control in one app.
+ *
+ * Two things the A6000 insists on, both taken from Recipe Lab's working implementation:
+ * the surface must be SURFACE_TYPE_PUSH_BUFFERS, and the first startPreview is refused —
+ * it has to be asked again every 250 ms until it takes.
+ *
+ * The camera is opened through CameraEx and held for the whole session: the exposure
+ * mode only survives while the session lives, so holding it is what makes "M" stick.
+ *
+ *   /                                             fixed JSON
+ *   /params                                       every parameter the camera exposes
+ *   /cls?name=com.sony.scalar.hardware.CameraEx   reflection dump of a Sony class
+ *   /set?scene-mode=manual-exposure&shutter=1/125&aperture=5.6&iso=400
+ *   /exit                                         close the app
+ */
+public class MainActivity extends Activity implements SurfaceHolder.Callback {
+
+    private static final String TAG = "sonyhttpd";
+    private static final int PORT = 10000;
+    private static final int RESTART_TRIES = 24;
+    private static final int RESTART_MS = 250;
+
+    private final Object lock = new Object();
+    private final Handler handler = new Handler();
+
+    private Camera camera;
+    private Object camex;
+    private SurfaceHolder holder;
+
+    private TextView status;
+    private Thread server;
+    private android.os.PowerManager.WakeLock wakeLock;
+    private volatile String lastRequest = "-";
+    private int restartTries;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+
+        FrameLayout root = new FrameLayout(this);
+        SurfaceView preview = new SurfaceView(this);
+        root.addView(preview, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+
+        status = new TextView(this);
+        status.setTextColor(Color.WHITE);
+        status.setBackgroundColor(0x99000000);
+        status.setPadding(12, 8, 12, 8);
+        status.setText("starting");
+        root.addView(status, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM));
+
+        setContentView(root);
+
+        holder = preview.getHolder();
+        // Required on Android 2.3: without it the camera preview never starts.
+        holder.setType(SurfaceHolder.SURFACE_TYPE_PUSH_BUFFERS);
+        holder.addCallback(this);
+
+        acquireWakeLock();
+        startServer();
+    }
+
+    // ---- camera ---------------------------------------------------------------
+
+    /** Sony's camera, opened the way Sony's own app opens it. */
+    private boolean openCamera() {
+        try {
+            Class<?> cx = Class.forName("com.sony.scalar.hardware.CameraEx");
+            Method open = cx.getMethod("open", int.class,
+                    Class.forName("com.sony.scalar.hardware.CameraEx$OpenOptions"));
+            camex = open.invoke(null, 0, null);
+            camera = (Camera) cx.getMethod("getNormalCamera").invoke(camex);
+            Log.i(TAG, "camera opened through CameraEx");
+            return true;
+        } catch (Throwable t) {
+            Log.e(TAG, "CameraEx.open failed, falling back to Camera.open", t);
+            try {
+                camera = Camera.open();
+                return true;
+            } catch (Throwable t2) {
+                Log.e(TAG, "Camera.open failed too", t2);
+                camera = null;
+                return false;
+            }
+        }
+    }
+
+    private void releaseCamera() {
+        try {
+            if (camera != null) {
+                camera.stopPreview();
+            }
+        } catch (Throwable ignored) {
+        }
+        try {
+            if (camex != null) {
+                camex.getClass().getMethod("release").invoke(camex);
+            }
+        } catch (Throwable ignored) {
+        }
+        camex = null;
+        camera = null;
+    }
+
+    /**
+     * The A6000 refuses the first startPreview and the screen stays dark. Recipe Lab
+     * retries every 250 ms until it takes; this is the same loop.
+     */
+    private final Runnable restartPreview = new Runnable() {
+        public void run() {
+            synchronized (lock) {
+                if (camera == null) {
+                    return;
+                }
+                try {
+                    camera.startPreview();
+                    if (restartTries > 0) {
+                        setStatus("preview after " + (restartTries * RESTART_MS) + " ms, server on :" + PORT);
+                    }
+                } catch (Throwable t) {
+                    if (++restartTries < RESTART_TRIES) {
+                        handler.postDelayed(this, RESTART_MS);
+                        return;
+                    }
+                    setStatus("preview failed after retries: " + t);
+                    return;
+                }
+            }
+            setStatus("preview running, server on :" + PORT);
+            updateOverlay();
+        }
+    };
+
+    public void surfaceCreated(SurfaceHolder h) {
+        synchronized (lock) {
+            try {
+                if (camera == null && !openCamera()) {
+                    setStatus("camera open failed");
+                    return;
+                }
+                camera.setPreviewDisplay(h);
+            } catch (Throwable t) {
+                Log.e(TAG, "setPreviewDisplay failed", t);
+                setStatus("setPreviewDisplay failed: " + t);
+                return;
+            }
+        }
+        restartTries = 0;
+        handler.removeCallbacks(restartPreview);
+        handler.post(restartPreview);
+    }
+
+    public void surfaceChanged(SurfaceHolder h, int format, int width, int height) {
+    }
+
+    public void surfaceDestroyed(SurfaceHolder h) {
+        handler.removeCallbacks(restartPreview);
+        synchronized (lock) {
+            releaseCamera();
+        }
+    }
+
+    // ---- HTTP -------------------------------------------------------------------
+
+    private void startServer() {
+        server = new Thread(new Runnable() {
+            public void run() {
+                ServerSocket ss = null;
+                try {
+                    ss = new ServerSocket(PORT);
+                    while (true) {
+                        Socket s = ss.accept();
+                        handle(s);
+                    }
+                } catch (Throwable t) {
+                    Log.e(TAG, "server stopped", t);
+                    setStatus("server error: " + t);
+                } finally {
+                    if (ss != null) {
+                        try {
+                            ss.close();
+                        } catch (Throwable ignored) {
+                        }
+                    }
+                }
+            }
+        }, "sonyhttpd");
+        server.setDaemon(true);
+        server.start();
+    }
+
+    private void handle(Socket s) {
+        try {
+            s.setSoTimeout(3000);
+            String requestLine = readRequestLine(s.getInputStream());
+            lastRequest = requestLine;
+
+            String target = targetOf(requestLine);
+            String path = target;
+            String query = "";
+            int q = target.indexOf('?');
+            if (q >= 0) {
+                path = target.substring(0, q);
+                query = target.substring(q + 1);
+            }
+
+            String type = "text/plain; charset=utf-8";
+            String body;
+
+            if (path.startsWith("/params")) {
+                body = cameraParams();
+            } else if (path.startsWith("/cls")) {
+                body = dumpClass(parse(query).get("name"));
+            } else if (path.startsWith("/set")) {
+                body = cameraSet(parse(query));
+            } else if (path.startsWith("/exit")) {
+                body = "closing\n";
+            } else {
+                type = "application/json";
+                body = "{\"ok\":true,\"app\":\"sonyhttpd\",\"request\":\""
+                        + requestLine.replace('"', '\'') + "\"}";
+            }
+
+            updateOverlay();
+
+            byte[] payload = body.getBytes("UTF-8");
+            String head = "HTTP/1.1 200 OK\r\n"
+                    + "Content-Type: " + type + "\r\n"
+                    + "Content-Length: " + payload.length + "\r\n"
+                    + "Connection: close\r\n\r\n";
+            OutputStream out = s.getOutputStream();
+            out.write(head.getBytes("US-ASCII"));
+            out.write(payload);
+            out.flush();
+
+            if (path.startsWith("/exit")) {
+                runOnUiThread(new Runnable() {
+                    public void run() {
+                        finish();
+                    }
+                });
+            }
+        } catch (Throwable t) {
+            Log.e(TAG, "handle failed", t);
+        } finally {
+            try {
+                s.close();
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    private String cameraParams() {
+        synchronized (lock) {
+            if (camera == null) {
+                return "# camera not open (no preview surface)\n";
+            }
+            try {
+                String flat = camera.getParameters().flatten();
+                return "# " + flat.split(";").length + " entries\n" + flat.replace(';', '\n');
+            } catch (Throwable t) {
+                return "# FAILED: " + t + "\n";
+            }
+        }
+    }
+
+    private String cameraSet(Map<String, String> q) {
+        synchronized (lock) {
+            StringBuilder log = new StringBuilder();
+            if (camera == null) {
+                return "# camera not open (no preview surface)\n";
+            }
+            long start = System.currentTimeMillis();
+            try {
+                // The exposure mode has to land before shutter and aperture: the camera
+                // validates each write against the mode it currently holds.
+                if (q.containsKey("scene-mode")) {
+                    Camera.Parameters mode = camera.getParameters();
+                    mode.set("scene-mode", q.get("scene-mode"));
+                    camera.setParameters(mode);
+                    log.append("write scene-mode=").append(q.get("scene-mode")).append(" (applied)\n");
+                }
+
+                Camera.Parameters p = camera.getParameters();
+                Integer apertureTarget = null;
+                for (Map.Entry<String, String> e : q.entrySet()) {
+                    String k = e.getKey();
+                    String v = e.getValue();
+                    if (k.equals("scene-mode")) {
+                        continue;
+                    }
+                    try {
+                        if (k.equals("iso")) {
+                            p.set("iso-sensitivity", v);
+                        } else if (k.equals("shutter")) {
+                            String[] nd = v.split("/");
+                            if (nd.length != 2) {
+                                log.append("write shutter needs 1/125\n");
+                                continue;
+                            }
+                            p.set("shutter-speed-nume", nd[0].trim());
+                            p.set("shutter-speed-deno", nd[1].trim());
+                        } else if (k.equals("aperture")) {
+                            apertureTarget = Integer.valueOf(
+                                    String.valueOf((int) Math.round(Double.parseDouble(v) * 100.0)));
+                        } else {
+                            p.set(k, v);
+                        }
+                        log.append("write ").append(k).append('=').append(v).append('\n');
+                    } catch (Throwable t) {
+                        log.append("write ").append(k).append(" FAILED: ").append(t.getMessage()).append('\n');
+                    }
+                }
+
+                camera.setParameters(p);
+                log.append("setParameters ok in ").append(System.currentTimeMillis() - start).append(" ms\n");
+
+                if (apertureTarget != null) {
+                    log.append(stepAperture(apertureTarget.intValue()));
+                }
+
+                Camera.Parameters after = camera.getParameters();
+                String[] keys = {"scene-mode", "iso-sensitivity", "shutter-speed-nume",
+                        "shutter-speed-deno", "aperture", "whitebalance", "exposure-compensation"};
+                for (String k : keys) {
+                    log.append("read ").append(k).append('=').append(after.get(k)).append('\n');
+                }
+            } catch (Throwable t) {
+                Log.e(TAG, "cameraSet", t);
+                log.append("FAILED: ").append(t).append('\n');
+            }
+            return log.toString();
+        }
+    }
+
+    /**
+     * Walks the iris with CameraEx's own step calls until the camera reports the wanted
+     * value. Parameters cannot set the aperture at all; this is the only path that moves it.
+     */
+    private String stepAperture(int target) {
+        StringBuilder log = new StringBuilder();
+        if (camex == null) {
+            return "aperture: no CameraEx handle, cannot step\n";
+        }
+        try {
+            Class<?> cx = camex.getClass();
+            Method inc = cx.getMethod("incrementAperture");
+            Method dec = cx.getMethod("decrementAperture");
+            for (int i = 0; i < 30; i++) {
+                String cur = camera.getParameters().get("aperture");
+                if (cur == null || cur.length() == 0) {
+                    break;
+                }
+                int curVal = Integer.parseInt(cur);
+                if (curVal == target) {
+                    return log.append("aperture reached ").append(target)
+                            .append(" after ").append(i).append(" steps\n").toString();
+                }
+                if (target > curVal) {
+                    inc.invoke(camex);
+                } else {
+                    dec.invoke(camex);
+                }
+                Thread.sleep(120);
+            }
+            log.append("aperture did not reach ").append(target)
+                    .append(", camera says ").append(camera.getParameters().get("aperture")).append('\n');
+        } catch (Throwable t) {
+            log.append("aperture step FAILED: ").append(t).append('\n');
+        }
+        return log.toString();
+    }
+
+    private String dumpClass(String name) {
+        StringBuilder sb = new StringBuilder();
+        if (name == null || name.length() == 0) {
+            return "usage: /cls?name=com.sony.scalar.hardware.CameraEx\n";
+        }
+        try {
+            Class<?> c = Class.forName(name);
+            sb.append("class ").append(c.getName()).append('\n');
+            Method[] methods = c.getMethods();
+            for (int i = 0; i < methods.length; i++) {
+                sb.append(methods[i].toString()).append('\n');
+            }
+            sb.append("# ").append(methods.length).append(" methods\n");
+        } catch (Throwable t) {
+            sb.append("FAILED: ").append(t).append('\n');
+        }
+        return sb.toString();
+    }
+
+    // ---- OSD --------------------------------------------------------------------
+
+    private void updateOverlay() {
+        final StringBuilder sb = new StringBuilder();
+        sb.append(lastRequest).append('\n');
+        synchronized (lock) {
+            if (camera == null) {
+                sb.append("camera closed");
+            } else {
+                try {
+                    Camera.Parameters p = camera.getParameters();
+                    String iso = p.get("iso-sensitivity");
+                    String nume = p.get("shutter-speed-nume");
+                    String deno = p.get("shutter-speed-deno");
+                    String apr = p.get("aperture");
+                    String mode = p.get("scene-mode");
+                    sb.append("ISO ").append("0".equals(iso) ? "AUTO" : iso);
+                    sb.append("   ").append(nume).append('/').append(deno);
+                    if (apr != null && apr.length() > 0) {
+                        sb.append("   f/").append(Double.parseDouble(apr) / 100.0);
+                    }
+                    sb.append("   ").append(mode);
+                } catch (Throwable t) {
+                    sb.append("params failed: ").append(t);
+                }
+            }
+        }
+        runOnUiThread(new Runnable() {
+            public void run() {
+                status.setText(sb.toString());
+            }
+        });
+    }
+
+    private void setStatus(final String text) {
+        Log.i(TAG, text);
+        runOnUiThread(new Runnable() {
+            public void run() {
+                status.setText(text);
+            }
+        });
+    }
+
+    // ---- helpers ----------------------------------------------------------------
+
+    private Map<String, String> parse(String query) {
+        Map<String, String> map = new LinkedHashMap<String, String>();
+        if (query == null || query.length() == 0) {
+            return map;
+        }
+        for (String pair : query.split("&")) {
+            int eq = pair.indexOf('=');
+            if (eq > 0) {
+                map.put(pair.substring(0, eq), pair.substring(eq + 1));
+            }
+        }
+        return map;
+    }
+
+    private String targetOf(String requestLine) {
+        String[] parts = requestLine.split(" ");
+        return parts.length >= 2 ? parts[1] : "/";
+    }
+
+    private String readRequestLine(InputStream in) throws Exception {
+        ByteArrayOutputStream head = new ByteArrayOutputStream();
+        int b;
+        int newlines = 0;
+        while ((b = in.read()) != -1) {
+            head.write(b);
+            if (head.size() > 4096) {
+                break;
+            }
+            if (b == '\n') {
+                newlines++;
+                if (newlines >= 2) {
+                    break;
+                }
+            } else if (b != '\r') {
+                newlines = 0;
+            }
+        }
+        String text = head.toString("UTF-8");
+        int lineEnd = text.indexOf('\n');
+        String line = lineEnd < 0 ? text : text.substring(0, lineEnd);
+        return line.replace("\r", "").trim();
+    }
+
+    private void acquireWakeLock() {
+        try {
+            android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+            wakeLock = pm.newWakeLock(android.os.PowerManager.SCREEN_DIM_WAKE_LOCK, "sonyhttpd");
+            wakeLock.acquire();
+        } catch (Throwable t) {
+            Log.e(TAG, "wake lock failed", t);
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        handler.removeCallbacks(restartPreview);
+        if (server != null) {
+            server.interrupt();
+        }
+        if (wakeLock != null && wakeLock.isHeld()) {
+            wakeLock.release();
+        }
+    }
+}
