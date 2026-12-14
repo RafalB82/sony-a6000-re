@@ -5,14 +5,15 @@
 Notatki z reverse engineeringu Sony A6000 z 2014 r.: co jest w firmware, co da się
 zmienić i czego nie pozwala sprzęt. Wszystko wyprowadzone z **plików** — pakietów
 aktualizacji Sony, service manuali Sony oraz otwartych narzędzi projektów
-*nex-hack* i *OpenMemories* — albo z przebiegów w otwartym emulatorze QEMU.
+*nex-hack* i *OpenMemories* — albo z przebiegów w otwartym emulatorze QEMU — a tam,
+gdzie dokument tak mówi, również z pracy na fizycznym aparacie.
 
 > **Zakres i zastrzeżenie.** Wyłącznie dokumentacja. Żadnych binariów Sony, zrzutów
-> firmware ani danych osobowych. Nic w tym repozytorium nie było sprawdzone na
-> fizycznym aparacie przez autora; twierdzenia są albo *zweryfikowane z plików*,
-> albo *zaobserwowane w otwartym emulatorze QEMU* (`[E]` w dokumentach), albo wprost
-> oznaczone jako hipotezy. Postępowanie według tych notatek może uszkodzić aparat.
-> **Zepsujesz — zatrzymujesz obie połówki.**
+> firmware ani danych osobowych. Twierdzenia są albo *zweryfikowane z plików*, albo
+> *zaobserwowane w otwartym emulatorze QEMU* (`[E]` w dokumentach), albo wprost
+> oznaczone jako hipotezy; tam, gdzie coś sprawdzono na fizycznym aparacie, dokument
+> to mówi (`[HW]`, np. [19](docs/pl/19-sony-remote-lan.md)). Postępowanie według tych
+> notatek może uszkodzić aparat. **Zepsujesz — zatrzymujesz obie połówki.**
 
 ---
 

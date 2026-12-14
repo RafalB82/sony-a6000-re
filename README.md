@@ -6,14 +6,14 @@ Reverse-engineering notes on a 2014 Sony A6000: what is inside the firmware, wha
 be changed, and what the hardware does not allow. Everything here was derived from
 **files** — Sony firmware update packages, Sony service manuals, and the open-source
 tooling from the *nex-hack* and *OpenMemories* projects — and from runs of the
-open-source A6000 QEMU machine.
+open-source A6000 QEMU machine — plus hardware runs where a document says so.
 
 > **Scope and disclaimer.** Documentation only. No Sony binaries, no firmware dumps,
-> no personal data are published here. Nothing in this repository was validated on
-> physical hardware by the author; statements are either *verified from files*,
+> no personal data are published here. Most statements are either *verified from files*,
 > *observed in the open-source QEMU emulator* (`[E]` in the documents), or clearly
-> flagged as hypotheses. Following anything here can damage your camera. **You break
-> it, you keep both pieces.**
+> flagged as hypotheses; where something was checked on a physical camera the document
+> says so (`[HW]`, as in [19](docs/en/19-sony-remote-lan.md)). Following anything here
+> can damage your camera. **You break it, you keep both pieces.**
 
 ---
 
