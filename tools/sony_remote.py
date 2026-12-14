@@ -85,6 +85,25 @@ class Camera:
             out.append(e)
         return out
 
+    def settled(self, getter, attempts=6, delay=0.4):
+        """Odczyt, który przestaje się zmieniać.
+
+        Przysłona ma czas mechanicznego ustalania: po `setFNumber("4.5")`
+        `getFNumber` potrafi zwrócić 7.1, a chwilę później 4.0. Dwa identyczne
+        odczyty z rzędu traktujemy jako stan ustalony. Zwraca (wartość, flaga).
+        """
+        time.sleep(delay)  # kamera potrzebuje chwili, zanim odzwierciedli zapis
+        prev = None
+        value = None
+        for i in range(attempts):
+            if i:
+                time.sleep(delay)
+            value = self.call(getter)["result"]
+            if prev is not None and value == prev:
+                return value, True
+            prev = value
+        return value, False
+
     def zoom_position(self):
         """Zwraca zoomPosition; getEvent jest przyrostowy, publikowany z opóźnieniem."""
         self.events()  # opróżnij kolejkę
@@ -110,8 +129,11 @@ def candidates(cam, key):
     if key == "format":
         return cam.call("getAvailableMovieFileFormat")["result"][0]["candidate"]
     if key == "wb":
-        return [e["whiteBalanceMode"] for e in
-                cam.call("getAvailableWhiteBalance")["result"][1]]
+        # tryb WB -> temperatura z pary (tryb, zakres) w odpowiedzi API
+        modes = {}
+        for entry in cam.call("getAvailableWhiteBalance")["result"][1]:
+            modes[entry["whiteBalanceMode"]] = entry.get("colorTemperatureRange") or []
+        return modes
     setter, getter, idx = AVAILABLE_GETTERS[key]
     return cam.call(getter)["result"][idx]
 
@@ -147,19 +169,43 @@ def cmd_set(args, cam):
     key = args.key
     if key not in AVAILABLE_GETTERS and key not in ("format", "wb"):
         raise ApiError("brak klucza %r (iso, shutter, aperture, quality, format, exposure, wb)" % key)
-    setter = {
+    setters = {
         "format": "setMovieFileFormat",
         "wb": "setWhiteBalance",
-    }.get(key, AVAILABLE_GETTERS[key][0])
+    }
+    setter = setters[key] if key in setters else AVAILABLE_GETTERS[key][0]
     cam.require(setter)
     allowed = candidates(cam, key)
     value = args.value
-    if value not in allowed:
+    kelvin = args.kelvin
+    if key == "wb":
+        if value not in allowed:
+            raise ApiError(f"{key}: {value!r} niedostępne; dozwolone: {list(allowed)}")
+        rng = allowed[value]
+        if kelvin is not None:
+            if not rng:
+                raise ApiError(f"wb: tryb {value!r} nie przyjmuje temperatury")
+            # API podaje [max, min, step]
+            hi, lo = rng[0], rng[1]
+            if not lo <= kelvin <= hi:
+                raise ApiError(f"wb: temperatura {kelvin} poza zakresem {lo}-{hi}")
+    elif value not in allowed:
         raise ApiError(f"{key}: {value!r} niedostępne; dozwolone: {allowed}")
+
     if key == "format":
         params = [{"movieFileFormat": value}]
     elif key == "wb":
-        params = [value, False, 0]
+        if kelvin is not None:
+            params = [value, False, kelvin]
+        elif rng and not args.kelvin:
+            # tryb wymaga temperatury, a jej nie podano — kamera i tak jej nie
+            # zastosuje (patrz docs/19 §7), więc odmawiamy zamiast udawać sukces
+            raise ApiError(
+                f"wb: tryb {value!r} wymaga --kelvin; kamera ignoruje wysłaną "
+                f"temperaturę i ustawia 5500 K"
+            )
+        else:
+            params = [value, False, 0]
     else:
         params = [value]
     result = cam.call(setter, params)
@@ -170,7 +216,14 @@ def cmd_set(args, cam):
         "format": "getMovieFileFormat", "exposure": "getExposureMode",
         "wb": "getWhiteBalance",
     }[key]
-    print(f"odczyt: {json.dumps(cam.call(reader)['result'])}")
+    value_out, stable = cam.settled(reader)
+    notes = []
+    if not stable:
+        notes.append("wartość nie ustabilizowała się")
+    if value not in json.dumps(value_out, ensure_ascii=False):
+        notes.append(f"kamera ustawiła inną wartość niż {value!r}")
+    note = f"  (uwaga: {'; '.join(notes)})" if notes else ""
+    print(f"odczyt: {json.dumps(value_out)}{note}")
 
 
 def cmd_zoom(args, cam):
@@ -221,11 +274,17 @@ def main():
     s = sub.add_parser("set", help="zmiana ustawienia z walidacją getAvailable*")
     s.add_argument("key")
     s.add_argument("value")
+    s.add_argument("--kelvin", type=int,
+                   help="temperatura dla wb='Color Temperature' (kamera jej nie "
+                        "stosuje — patrz docs/19 §7)")
 
     z = sub.add_parser("zoom", help="zoom in/out w bieżącym trybie")
     z.add_argument("direction", choices=["in", "out"])
     z.add_argument("--seconds", type=float, default=1.0)
-    z.add_argument("--step", action="store_true", help="pojedynczy krok (1shot)")
+    z.add_argument("--step", action="store_true",
+                   help="pojedynczy krok (1shot); na a6100 bywa ignorowany — "
+                        "12 wywołań potrafi nie ruszyć pozycji, więc do ruchu "
+                        "używaj --seconds")
 
     e = sub.add_parser("events", help="pełny stan z getEvent")
     e.add_argument("--version", default="1.8")
