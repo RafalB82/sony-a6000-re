@@ -301,7 +301,69 @@ startLiveview, startMovieRec, stopLiveview, stopMovieRec
 - **Zakres:** zdalne sterowanie a6100. Nie odblokowuje migawki, AF, pozycji menu ani
   żadnych modyfikacji firmware a6000 opisanych w 01–18.
 
-## 8. Źródła
+## 8. Czy kamera może wejść do LAN i nadal udostępniać API? (A6000: nie)
+
+Bramka z §1 istnieje dlatego, że kamera nie jest zwykłym hostem LAN. Oczywista
+alternatywa — kamera dołącza do sieci Wi-Fi i udostępnia tam API — została sprawdzona na
+**A6000** (a6100 zostaje za routerem). Nie działa to ustawieniem, a ten rozdział zapisuje
+dlaczego, żeby nie próbować tego drugi raz.
+
+**Układ testu.** OpenMemories:Tweak, zainstalowany przez Sony-PMCA-RE po USB, odsłania
+przełącznik, który Sony ukrył: *Developer → Wifi settings* uruchamia własną aktywność
+kamery `com.sony.scalar.app.wifisettings.WifiSettings`, gdzie wpisuje się SSID i hasło.
+*Enable Wifi* to jedno wywołanie `WifiManager.setWifiEnabled(true)`. *Enable Telnet*
+uruchamia `busybox telnetd -l sh`, czyli powłokę root bez uwierzytelniania na porcie 23. [HW]
+
+Kamera faktycznie dołączyła do LAN-u: `192.168.100.221/24`, trasa domyślna przez
+`192.168.100.4`, sygnał −39 dBm. Z jej powłoki root:
+
+| Element | Wartość |
+|---|---|
+| Jądro | `3.0.27_nl-rt106` armv7l, PREEMPT RT, Sony CE Linux |
+| Sterownik | `ath6kl_sdio` + `cfg80211` |
+| `ath0` | STA, MAC `00:AE:FA:75:5D:1D`, adres z DHCP |
+| `ath1` | drugi, wirtualny interfejs, MAC `02:AE:FA:75:DD:1D`, up, bez adresu |
+| Userspace | tylko busybox — brak `iptables`, `socat`, `nc`, `curl` |
+
+Następnie uruchomiono Smart Remote Control — jedyny proces, który udostępnia `:10000`:
+
+| Obserwacja po starcie SRC | Wynik |
+|---|---|
+| `ping 192.168.100.221` | 0 z 3, potem 0 z 12 przez 60 s |
+| wpis ARP | `INCOMPLETE`, później `FAILED` |
+| porty 23 i 10000 na kamerze | zamknięte |
+| po wyjściu z SRC | nadal nieosiągalna; ponowny skan `/24`, `:10000` nigdzie |
+| powrót | ręczne włączenie *Enable Wifi* w Tweaku |
+
+Czyli **SRC zabiera radio na własny AP i link STA gaśnie**, a wyjście z aplikacji go nie
+przywraca. Stan STA nie jest też trwały: przełącznik to wyłącznie wywołanie w czasie
+działania, a odbiornik `DisableWiFiOnSuspend` gasi Wi-Fi, gdy tylko aplikacja zostanie
+zawieszona — ustawienie ginie, gdy kamera zaśnie. [HW]
+
+**Wniosek.** W tym modelu API i przynależność do LAN wykluczają się: `:10000` istnieje
+tylko wewnątrz SRC, a SRC działa wyłącznie z radiem w trybie AP. „Kamera jako zwykły
+klient LAN z API" nie jest więc problemem konfiguracji, który rozwiązałoby ukryte
+ustawienie. Zostaje własna aplikacja PlayMemories udostępniająca sterowanie po linku STA —
+z własnym protokołem, patrz 09 — albo bramka z §1, która już działa przy zerowym koszcie
+sprzętu. [HW/INFER]
+
+Nieurządzone, warte zmierzenia przy ewentualnym powrocie do tematu:
+
+- czy SRC wiąże `:10000` do `0.0.0.0`, czy tylko do interfejsu AP,
+- czy drugi interfejs (`ath1`) przetrwałby asocjację STA, gdyby SRC nie przełączał radia.
+
+**Wynik poboczny:** starsze API nie potrafi zidentyfikować modelu.
+`system/getSystemInformation` nie istnieje (`error 12`, a przy wersji 1.2 `5`),
+`getVersions` zwraca wyłącznie wersje usług (`["1.0","1.1","1.2"]`), a
+`getApplicationInfo` podaje tylko nazwę i wersję aplikacji (`Smart Remote Control __SAK__
+2.1.7`), identyczne w różnych modelach. Każde body w trybie AP odpowiada pod
+`192.168.122.1`, więc sterownik musi mapować adresy na kamery poza pasmem.
+
+**Uwaga o bezpieczeństwie:** dopóki *Enable Telnet* jest włączony, kamera oferuje
+powłokę root bez uwierzytelniania całej podsieci. Do przyjęcia dla body włączanego tylko
+na czas sesji w zaufanym LAN-ie; nie do przyjęcia na stałe.
+
+## 9. Źródła
 
 - Sony ILCE-6100 Help Guide: *Ctrl w/ Smartphone*, *Imaging Edge*, *Operating the
   camera remotely* (SSID `DIRECT-xxxx`, zachowanie jednego klienta, „Always
@@ -310,4 +372,8 @@ startLiveview, startMovieRec, stopLiveview, stopMovieRec
   `ILCE-6100` (nowszy Camera Remote SDK jej nie zawiera). [DOC]
 - Dokumentacja OpenWrt: podłączanie sieci Wi-Fi w trybie klienckim, strefy firewalla i
   masquerading. [DOC]
+- OpenMemories:Tweak (`ma1co/OpenMemories-Tweak`) i Sony-PMCA-RE
+  (`ma1co/Sony-PMCA-RE`): zakładka Developer, ukryta aktywność
+  `com.sony.scalar.app.wifisettings.WifiSettings`, `telnetd -l sh` oraz odbiornik
+  `DisableWiFiOnSuspend` — odczytane ze źródeł. [DOC]
 - Bezpośrednie wywołania `192.168.122.1:10000` i LuCI na `192.168.100.4`, 14.12.2026. [HW]
