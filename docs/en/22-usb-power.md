@@ -9,6 +9,10 @@ tried, and why the sibling modules do not simply port.
 Measured on an A6000 3.21, an A6300 2.01 and an A6500 1.06, plus the `sony-a6000` QEMU
 machine. `[HW]` = physical camera, `[E]` = emulator, `[S]` = files.
 
+> **Result.** The sibling kernel/UPM modules do not port (§4.2–§4.3), but the A6000 does
+> not need them to **run from USB**: the stock Darwin accepts the `USB_CHG_IC_SET` order
+> and switches the OZ8072 power path on without flashing (§4.4) `[HW]`.
+
 ## 1. What the feature does
 
 On the A6300/A6500: `MENU → Setup → USB Power Supply → On`. The body disconnects the USB
@@ -117,6 +121,63 @@ Replacing the stock UPM, then failing to load the A6500 one, leaves the body wit
 management; loading the stock `/usr/kmod/upm.ko` back hung, and the camera had to be power
 cycled. The modules live in RAM only, so the body returns to stock after that.
 
+### 4.4 A6000 without flashing: `USB_CHG_IC_SET` [HW]
+
+The missing kernel/UPM modules are not needed for the power path itself. Darwin already
+implements the BIONZ order `USB_CHG_IC_SET` (block `0x0d20`, code `0xa0`, handled at
+`0xc8bc` → `0xc660`: reg4/reg5/reg6 of the OZ8072), and the stock `/usr/bin/adjstctl.elf`
+can send it from the Tweak root shell.
+
+`adjstctl.elf` 3.21 always puts sequence `1` in the packet, and Darwin discards an order
+whose sequence repeats the previous one (`res 0x88`). A copy in `/tmp` patched at file
+offset `0xd20` from `63 80` (`strh r3,[r4,#2]`) to `66 80` (`strh r6,[r4,#2]`; sequence
+becomes the block `0x0d20`) avoids the repeat when alternated with the original. The
+patched md5 is `29f0962ddd598124f09dd9c97194a57c`, the original
+`5cf81ede715d2f05c69875dca28e7ee7`.
+
+```
+# both commands must answer res: 0x01
+/tmp/adjseq.elf 0xd20 0xa0 b:0x02 b:0x0a b:0x00 b:0x00 b:0x00 b:0x00 b:0x00 b:0x00
+/usr/bin/adjstctl.elf 0xd20 0xa0 b:0x02 b:0x0a b:0x00 b:0x00 b:0x00 b:0x00 b:0x00 b:0x00
+```
+
+The first three bytes are the data Darwin copies to its buffer (`0xc660`):
+
+| Byte | Field | Value |
+|---|---|---|
+| `0x02` | reg4[2:0] input limit | `0`=100, `1`=500, `2`=1500, `3`=900, `4`=2000 mA |
+| `0x0a` | reg5 = `(reg5 & 0x30) \| byte` | Off-exit value (`2`) + bit 3 (`8`): USB powers the system |
+| `0x00` | reg6[2:0] wakeup charge | charging bits off |
+
+`carga` instead uses `b:0x02 b:0xc9 b:0x04` (reg5 `0xc0` + bit 3 + bit 0, reg6 `4`),
+copied from the off-mode charging call `0xc4e8(1,0xc0,4)`.
+
+Measured on an A6000 3.21 with the camera on and a 5 V wall/service supply `[HW]`:
+
+| State | USB draw | Battery |
+|---|---|---|
+| stock, before the order | ~90 mA | drains |
+| after `0x02 0x0a 0x00` (USB PWR, no charge bits) | 255–300 mA (≈288 mA steady; ~300 mA spikes are camera activity) | 100% stays 100%, `BATT_V` `0xd2–0xd4` |
+| after `0x02 0xc9 0x04` (`carga`) | no sustained jump above 300 mA | 100% stays; with a 39% pack it stayed 39% for ~3 min, `BATT_V` `0xc5` stable |
+| battery swapped/removed while the camera was on, after the order | camera stays on | **proof**: the body runs from USB, not the cell |
+| camera restarted/off | — | off-mode charging raised the 39% pack to 42% |
+
+So the OZ8072 power-path bit plus a current limit is enough to run the A6000 from USB
+without the UPM state machine. It does **not** give battery charging while the camera is
+on (the same is true of A6300/A6500 USB Power Supply) and it is unsupervised (no
+temperature/full-charge logic); use the non-charging `0x02 0x0a 0x00` for streaming.
+
+The order lives in Darwin RAM and does not survive a power cycle: after a reboot the body
+is back to stock and the command has to be applied again. The USB mode screen is unchanged:
+a service supply provides VBUS without a USB host, so the A6000 shows its MTP / *Could not
+find the connected device* screen. `echo 2 > /proc/udm/usb_portMonitor` (`rc=0`) and
+`rmmod usb_portMonitor` (`rc=0`) did not change the screen; unloading the gadget function
+modules (`usbg_stillimage`, `usbg_storage`, `usbg_sen`) took the Linux side/network down
+and needed a power cycle — do not do it. A6300 avoids that screen because `libBusPower.so`
+stops the gadget (`UsbCtrl_StopGadgetBusPower`) and notifies UPM; A6000 has neither
+`libBusPower.so` nor `libUsbChargingApp.so` nor `k_upm_is_usb_power_supply`. For a clean
+stream use the LAN app / HDMI OSD off ([20](20-lan-control-app.md)).
+
 ## 5. Emulator [E]
 
 The `sony-a6000` QEMU machine (external `a6000-qemu` lineage, doc [17](17-emulator-and-isp.md))
@@ -133,7 +194,7 @@ The emulator does not model the OZ8072/charger or the Darwin USB-power protocol,
 show a positive power-path result. It is still a faithful, safe bench for the module/ABI
 question: the negative results match the body, and no camera is put at risk.
 
-## 6. Why it does not port
+## 6. Why the modules do not port
 
 - The missing state is in **UPM**: the A6000 UPM has only the charger-capability values
   (`PS_USB_POWER_SUPPLY_*`), not the `PS_BATT_SUPPLY_*` / `k_upm_is_usb_power_supply` state
@@ -143,9 +204,10 @@ question: the negative results match the body, and no camera is put at risk.
 - The A6000 Darwin 0.78 already has the BC/Apple/Sony charger detection, so a Darwin patch
   is not the first thing to try.
 - A6400/A6600 are CXD90045 (signed/different), not a source for these modules.
-- A real fix means porting the USB-supply state machine into the A6000 UPM (or equivalent
-  Darwin-level work), not `insmod`, not a vermagic patch, not a PCIe stub. It is a
-  firmware project with a high risk of hangs; it is **not implemented**.
+- This is why `insmod`, a vermagic patch and a PCIe stub do not work. The runtime order in
+  §4.4 sidesteps the missing layers without flashing; porting the UPM/Darwin state machine
+  would still be needed for an automatic, permanent mode or to disconnect USB data like
+  A6300. That port is **not implemented**.
 
 ## 7. Reproducing the tests
 
@@ -182,13 +244,15 @@ The NAND is opened with `nand-snapshot=on`; guest writes are discarded.
 
 ## 8. What to do instead
 
-Use a **dummy NP-FW50** (Sony AC-PW20 or a USB-C PD dummy). It is the only reliable way to
-run the camera while streaming, and it avoids the USB stack, the enumeration and the
-additional Wi-Fi latency seen when a charger is connected (15 → 137 ms average ping in one
-measurement).
+For streaming the camera can run from USB **without flashing** with the order in §4.4
+(`0x02 0x0a 0x00`, non-charging, limit 1500 mA); the caveats are that it must be re-applied
+after every power cycle and that the camera still shows its USB mode screen. A **dummy
+NP-FW50** (Sony AC-PW20 or a USB-C PD dummy) avoids the USB stack and the mode screen
+entirely. A charger also adds Wi-Fi latency (15 → 137 ms average ping in one measurement).
 
-If the software route is pursued, the next useful step is a read-only port study of the
-A6500/A6300 UPM USB-supply state machine into the A6000 UPM, tested in the emulator first.
+For a permanent USB Power Supply mode or a data-disconnected screen like A6300, the next
+useful step is a port study of `libBusPower.so` / `libUsbChargingApp.so` and the
+A6500/A6300 UPM USB-supply state machine into the A6000, tested in the emulator first.
 Do not flash a Darwin image or replace `upm.ko` on a working body without a recovery plan.
 
 ## 9. Versions and files
