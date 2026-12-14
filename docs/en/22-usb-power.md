@@ -162,6 +162,13 @@ Measured on an A6000 3.21 with the camera on and a 5 V wall/service supply `[HW]
 | battery swapped/removed while the camera was on, after the order | camera stays on | **proof**: the body runs from USB, not the cell |
 | camera restarted/off | — | off-mode charging raised the 39% pack to 42% |
 
+A later measurement on the running camera with the helper/Wi-Fi setup active (Wi-Fi,
+telnet and ADB up) read **550–790 mA** on the external USB meter (2.75–3.95 W at 5 V)
+`[HW]`. The conditions differ from the earlier 5 V service-supply measurement
+(255–300 mA), so both ranges apply: a 500 mA USB 2.0 port does not cover the running
+camera, and the 1500 mA input limit (`0x02`) leaves only 0.7–0.95 A of headroom for
+charging.
+
 So the OZ8072 power-path bit plus a current limit is enough to run the A6000 from USB
 without the UPM state machine. It does **not** give battery charging while the camera is
 on (the same is true of A6300/A6500 USB Power Supply) and it is unsupervised (no

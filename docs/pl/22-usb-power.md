@@ -160,6 +160,13 @@ Zmierzone na A6000 3.21 z włączonym aparatem i zasilaczem ściennym/serwisowym
 | zamiana/wyjęcie akumulatora przy włączonym aparacie po rozkazie | aparat nie gaśnie | **dowód**: body jedzie z USB, nie z ogniwa |
 | restart/wyłączenie aparatu | — | ładowanie w trybie off podniosło ogniwo 39% → 42% |
 
+Późniejszy pomiar na pracującym aparacie z aktywnym helperem/Wi-Fi (Wi-Fi, telnet i ADB
+włączone) pokazał **550–790 mA** na zewnętrznym mierniku USB (2,75–3,95 W przy 5 V)
+`[HW]`. Warunki różnią się od wcześniejszego pomiaru na zasilaczu serwisowym 5 V
+(255–300 mA), więc obowiązują oba zakresy: port USB 2.0 500 mA nie pokryje pracującego
+aparatu, a limit wejściowy 1500 mA (`0x02`) zostawia tylko 0,7–0,95 A zapasu na
+ładowanie.
+
 Czyli bit ścieżki zasilania OZ8072 plus limit prądu wystarczą, żeby A6000 chodził z USB bez
 maszyny stanu UPM. To **nie** daje ładowania baterii przy włączonym aparacie (tak samo jest
 w USB Power Supply A6300/A6500) i nie ma nadzoru (temperatura/koniec ładowania); do
