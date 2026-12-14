@@ -108,6 +108,12 @@ Masquerade jest wymagany: kamera nie ma trasy powrotnej do `192.168.100.0/24`, w
 hosty LAN muszą wyglądać dla niej jak adres `cam` routera. [INFER, potwierdzone
 działającym ruchem w obie strony — HW]
 
+**Dlaczego te dwa adresy wyglądają niepowiązane.** Kamera przydziela `192.168.0.2/16`
+i odpowiada pod `192.168.122.1`. Oba leżą w `192.168.0.0/16`, bo serwer DHCP kamery
+działa na masce `/16` — adres klienta routera i adres samej kamery są sąsiadami w jednym
+prefiksie. `192.168.122.1` to stały adres kamery, nie dzierżawa, i to jego używają
+wszystkie przykłady w tym dokumencie. [HW]
+
 **Efekt uboczny — kanał.** `radio0` przeszedł z kanału 1 na 6, bo jedno radio podąża za
 AP swojego STA. Oba AP-y 2.4 GHz przeszły razem z nim i ich klienci się zreassocjowali.
 [HW] Jeśli to nie do zaakceptowania, STA można dać na osobny dongle USB Wi-Fi
@@ -148,13 +154,37 @@ Camera Remote SDK (`:8080/sony/`, który nie listuje a6100). [DOC + HW]
 | `getAvailableApiList` | **metody odblokowane właśnie teraz** — lista rozstrzygająca |
 | `getMethodTypes` z `params:[""]` | dokładne typy parametrów i zwracanych wartości każdej metody |
 | `getSupportedX` / `getAvailableX` | co model umie vs co wolno w bieżącym trybie |
-| `getEvent` z `params:[false]`, v1.8 | pełny stan przy pierwszym wywołaniu, potem tylko zmiany |
+| `getEvent` z `params:[false]`, v1.8 | pełny stan, zwracany w całości przy każdym wywołaniu |
 | `getTemporarilyUnavailableApiList` | chwilowe blokady |
 
 Przykłady sygnatur prosto z `getMethodTypes`: `actZoom(string, string) → int`,
 `setWhiteBalance(string, bool, int) → int`, `setExposureCompensation(int) → int`. [HW]
 
-### 3.3 Dostępne metody (53, odczyt 14.12.2026 w trybie movie)
+**Wersja jest per metoda, nie per serwis.** Serwis ogłasza wersje do 1.8, ale każda
+metoda kończy się na swojej własnej. `actZoom(…, version 1.8)` zwraca
+`error [12, "actZoom"]`, czyli „brak metody", a wersja 1.0 działa. Do 1.8 dochodzi
+tylko `getEvent`. Wersję bierz z czwartego elementu pasującego wiersza `getMethodTypes`,
+a nie z jednej liczby dla całego serwisu. [HW]
+
+**`1shot` w zoomie jest niewiarygodny.** `actZoom("in","1shot")` zwraca `[0]`
+i często nic nie rusza: dwanaście kolejnych wywołań zostawiło `zoomPosition` na 0.
+Wcześniej pięć wywołań dało jeden krok. Ciągły `start`/`stop` jest pewny (3 s → 3 kroki
+i z powrotem). `1shot` traktuj jako próbę, nie jako gwarancję. [HW]
+
+**Temperatura balansu bieli jest ignorowana.** `getAvailableWhiteBalance` ogłasza tryb
+`Color Temperature` z zakresem `[9900, 2500, 100]` (uwaga na kolejność: maks, min, krok),
+więc trzeci argument `setWhiteBalance` wygląda na użyteczny. W praktyce każda wartość —
+`0`, `3200`, cokolwiek — jest przyjmowana z `result [0]`, a kamera raportuje potem
+`colorTemperature: 5500`. Tryb się przełącza, nastawa Kelvina nie. Nie budować na tym
+interfejsu. [HW]
+
+### 3.3 Dostępne metody (53 w chwili odczytu, tryb movie)
+
+Liczba **nie jest stała**. Podąża za bieżącym stanem kamery: po serii zapisów ISO,
+migawki i balansu bieli lista spadła do 50 — zniknęły
+`getExposureCompensation` / `setExposureCompensation` — i wróciła do 53, gdy kamera
+się ustabilizowała. Listę poniżej traktuj jako jedną migawkę, nie specyfikację, i czytaj
+`getAvailableApiList` we własnej sesji.
 
 - **Akcje:** `actZoom`, `actHalfPressShutter`, `cancelHalfPressShutter`,
   `startLiveview`, `stopLiveview`, `startMovieRec`, `stopMovieRec`
@@ -181,22 +211,32 @@ focus, creative style, picture effect, program shift), `zoomScale`, `batteryInfo
 `recordingTime`, `numberOfShots`, `autoPowerOff`, `lampMode`, `gpsStatus`,
 `bluetoothRemotePowerMode`, `temporarilyUnavailableApiList`. [HW/DOC przez `getMethodTypes`]
 
-`getEvent` jest przyrostowy: pierwsze wywołanie zwraca cały migawkę, kolejne tylko zmiany,
-a publikacja opóźnia się o kilkaset milisekund. Gdy potrzebna jest pewna aktualna wartość,
-czytaj bezpośredni getter (`getIsoSpeedRate`, `getFNumber`, …). [HW]
+`getEvent` z `params:[false]` zwraca **cały stan przy każdym wywołaniu**, nie różnice:
+trzy kolejne wywołania dały po 84 sloty tablicy z tymi samymi 22 wypełnionymi. Sloty
+`null` to wartości, których dana wersja nie wypełnia. `params:[true]` (long poll) po
+prostu blokuje do zmiany i nie jest potrzebny do odpytywania. Wartości zostają chwilę
+za zapisem — odczekaj kilkaset milisekund albo czytaj dedykowany getter
+(`getIsoSpeedRate`, `getFNumber`, …), gdy potrzebna jest pewna aktualna wartość. [HW]
 
 ### 3.5 Czego ten model/firmware NIE udostępnia
 
 | Metoda | Odpowiedź | Znaczenie |
 |---|---|---|
 | `setShootMode("still")` | `error 1` | `getAvailableShootMode` zwraca tylko `movie`; API nie nadpisuje pokrętła [HW] |
-| `getZoomSetting` / `setZoomSetting` | `40401` | jest tylko `actZoom` — brak przełączania trybu zoomu [HW] |
+| `getZoomSetting` | `40401` | jest tylko `actZoom` — brak przełączania trybu zoomu [HW] |
+| `setZoomSetting("<cokolwiek>")` | `error 3` zarówno dla `optical`, `clearImageZoom`, `digitalZoom`, jak i `bogus` | metoda jest zdefiniowana, ale nie przyjmuje tu żadnej użytecznej wartości — praktycznie martwa [HW] |
 | `getFlashMode`, `getSelfTimer`, `getViewAngleMode`, `getContShootingMode` | `error 1` | wyłączone w bieżącym trybie |
 | `getFocusMode`, `getStillSize`, `getSceneSelection` | `40401` | niezaimplementowane |
-| `actTakePicture`, `awaitTakePicture`, `startBulbShooting`, `startContShooting` | nie ma na `getAvailableApiList` | brak wyzwalania migawki przez to API |
+| `actTakePicture`, `awaitTakePicture`, `startBulbShooting`, `startContShooting` | `error 5` i brak na `getAvailableApiList` | brak wyzwalania migawki przez to API |
 
-Kody błędów: `1` = metoda niedostępna w obecnym stanie, `40401` = niezaimplementowane
-w tym modelu, `12` = brak metody w serwisie, `14` = zły argument. `[0]` w `result` = sukces. [HW]
+Zaobserwowane kody błędów: `1` = metoda niedostępna w obecnym stanie (zwracany też dla
+wartości *wspieranej*, ale *niedostępnej*, np. `setFNumber("1.0")`), `3` = zły argument,
+`5` = metoda zdefiniowana, ale niedostępna w tej funkcji aparatu (zdjęcia w trybie
+movie), `12` = brak metody w serwisie, `40401` = niezaimplementowane w tym modelu.
+Sukces to `result: [0]` albo `result: []` dla metod zadeklarowanych jako nic nie
+zwracające (`setMovieFileFormat`). Granica między `1` i `5` nie jest udokumentowana przez Sony —
+oba pojawiają się dla metod spoza `getAvailableApiList`, więc rozstrzyga
+`getAvailableApiList`, nie kod. [HW]
 
 ### 3.6 Wywołania ekspozycji i zoomu, które przetestowano
 
@@ -222,6 +262,21 @@ Podawaj dokładne stringi (`"1/125"`, nie `125`). [HW]
 
 `zoomPosition` to licznik kroków, nie milimetry; zmierzona prędkość ≈ 1–1,5 kroku/s. [HW]
 
+**Zawsze sprawdzaj odczyt zwrotny i daj czas na ustabilizowanie.** Zapis może zwrócić
+`result [0]`, a mimo to zostawić kamerę na sąsiedniej wartości. Zapisy wysłane jeden po
+drugim dały `setFNumber("8.0")` → `9.0`, `setFNumber("4.5")` → `4.0` oraz
+`setWhiteBalance("Daylight")`, który odczytał się jako `Auto WB`; te same wywołania,
+każde z przerwą, trafiły poprawnie. `getFNumber` raportuje pozycje przejściowe, gdy
+przysłona się rusza (7.1, potem 4.0, potem wartość właściwa), a duży skok ustala się
+dłużej niż mały: `22 → 4.5` po sekundzie nadal czytało `4.0`, a `4.5` wyszło dopiero
+przy następnej próbie.
+
+Przegląd wszystkich siedemnastu kandydatów z odstępem 0,9 s potwierdził, że każda
+wartość się trzyma — **z wyjątkiem `6.4`, która ląduje na `7.1`**: to pozycja z ogólnej
+tabeli stopni 1/3, nie realna przysłona tego obiektywu. Rozsuń zapisy w czasie i odpytuj
+getter, aż dwa kolejne odczyty będą zgodne — to robi `tools/sony_remote.py`, który
+dodatkowo ostrzega, gdy ustabilizowana wartość różni się od żądanej. [HW]
+
 ## 4. `tools/sony_remote.py`
 
 Małe CLI na standardowej bibliotece Pythona, napisane pod ten układ. Domyślnie
@@ -229,12 +284,21 @@ Małe CLI na standardowej bibliotece Pythona, napisane pod ten układ. Domyślni
 po zapisie robi odczyt zwrotny, a w `zoom` czyta pozycję przed i po oraz zawsze wysyła
 `stop` w bloku `finally`.
 
+Przyjmowane klucze `set`: `iso`, `shutter`, `aperture`, `quality`, `format`,
+`exposure`, `wb`. Dla `wb` wartość `--kelvin` jest sprawdzana względem trójki
+`[maks, min, krok]` podanej przez kamerę, a tryb przyjmujący tylko temperaturę bez
+`--kelvin` jest odrzucany, zamiast po cichu wpisywać `0` (kamera i tak by to
+zignorowała — §3.1).
+
 ```sh
 python3 tools/sony_remote.py info
 python3 tools/sony_remote.py apis
 python3 tools/sony_remote.py set iso 400
 python3 tools/sony_remote.py set shutter 1/125
 python3 tools/sony_remote.py set aperture 5.6
+python3 tools/sony_remote.py set quality "100M 25p"
+python3 tools/sony_remote.py set format "XAVC S"
+python3 tools/sony_remote.py set wb Daylight
 python3 tools/sony_remote.py zoom in --seconds 2
 python3 tools/sony_remote.py zoom out --seconds 2
 python3 tools/sony_remote.py zoom in --step
@@ -261,7 +325,27 @@ python3 tools/sony_remote.py events
 
 Wszystkie zmienione wartości po teście przywrócono.
 
-## 6. Dosłowna lista `getAvailableApiList` (14.12.2026, tryb movie)
+### 5.1 Ponowna weryfikacja i korekty (ten sam dzień, druga passa)
+
+Późniejszy audyt względem żywej kamery poprawił pięć twierdzeń z pierwszej wersji tego
+dokumentu. Są wymienione, żeby wcześniejszych zdań nie traktować jako pewniejszych niż
+pomiar:
+
+| Pierwotnie napisane | Faktycznie zmierzone |
+|---|---|
+| `getEvent` zwraca zmiany po pierwszym wywołaniu | zwraca **pełny stan przy każdym wywołaniu** (84 sloty, 22 wypełnione, trzy wywołania identyczne) |
+| `setZoomSetting` → `40401` | `getZoomSetting` → `40401`; `setZoomSetting` → `error 3` dla każdej wartości |
+| zły argument → `14` | zły argument → `3`; występuje też `5` (metoda zdefiniowana, niedostępna w tej funkcji aparatu) |
+| „53 metody" jako stała inwentaryzacja | zależne od stanu: 50 zaobserwowane w trakcie sesji, 53 po ustabilizowaniu |
+| `actZoom("in","1shot")` to pewny pojedynczy krok | niewiarygodny: dwanaście wywołań nie ruszyło niczego, wcześniej pięć dało jeden krok; `start`/`stop` jest pewny |
+
+Do tego nowe: wersja jest per metoda (`actZoom` z 1.8 → `error 12`), temperatura balansu
+bieli jest ignorowana (zawsze 5500 K), a zapisy wysłane jeden po drugim potrafią osiąść
+na sąsiedniej wartości (§3.6).
+
+## 6. Dosłowna lista `getAvailableApiList` (14.12.2026, tryb movie, stan ustabilizowany)
+
+Migawka, nie kontrakt — patrz §3.3. Odtworzenie: `sony_remote.py apis`.
 
 ```
 actHalfPressShutter, actZoom, cancelHalfPressShutter,

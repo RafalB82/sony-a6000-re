@@ -108,6 +108,12 @@ Masquerading is required: the camera has no route back to `192.168.100.0/24`, so
 hosts must appear to it as the router's `cam` address. [INFER, confirmed by working
 two-way traffic — HW]
 
+**Why the two addresses look unrelated.** The camera hands out `192.168.0.2/16` and
+answers on `192.168.122.1`. Both sit inside `192.168.0.0/16`, because the camera's DHCP
+server leases on a `/16`, so the router's client address and the camera's own address are
+neighbours within one prefix. The camera's `192.168.122.1` is its fixed address, not a
+lease, and is what every example in this document uses. [HW]
+
 **Channel side effect.** `radio0` moved from channel 1 to channel 6, because a single
 radio follows its STA's AP. The two 2.4 GHz APs moved with it and their clients
 reassociated. [HW] If that is unacceptable, put the STA on a separate USB Wi-Fi dongle
@@ -148,14 +154,38 @@ Camera Remote SDK (`:8080/sony/`, which does not list the a6100). [DOC + HW]
 | `getAvailableApiList` | **methods enabled right now** — the authoritative list |
 | `getMethodTypes` with `params:[""]` | exact parameter/return types for every method and version |
 | `getSupportedX` / `getAvailableX` | what the model supports vs what is allowed in the current mode |
-| `getEvent` with `params:[false]`, v1.8 | full live state on the first call after connecting, then only changes |
+| `getEvent` with `params:[false]`, v1.8 | full live state, returned in full on every call |
 | `getTemporarilyUnavailableApiList` | temporary blocks |
 
 `actZoom(string, string) → int`, `setWhiteBalance(string, bool, int) → int`,
 `setExposureCompensation(int) → int` are examples of signatures straight from
 `getMethodTypes`. [HW]
 
-### 3.3 Available methods (53, captured 2026-12-14 in movie mode)
+**Version is per method, not per service.** The service advertises versions up to 1.8,
+but each method stops at its own version. `actZoom(…, version 1.8)` returns
+`error [12, "actZoom"]` — "no such method" — while version 1.0 works. Only `getEvent`
+reaches 1.8. Take the version from the fourth element of the matching `getMethodTypes`
+row instead of reusing one number for the whole service. [HW]
+
+**`1shot` zoom is unreliable.** `actZoom("in","1shot")` returns `[0]` and often moves
+nothing: twelve consecutive calls left `zoomPosition` at 0. Earlier, five calls produced
+one step. Continuous `start`/`stop` is reliable (3 s → 3 steps, and back). Treat `1shot`
+as best-effort only. [HW]
+
+**White-balance temperature is ignored.** `getAvailableWhiteBalance` advertises
+`Color Temperature` with the range `[9900, 2500, 100]` (note the order: max, min,
+step), so the third argument of `setWhiteBalance` looks usable. In practice every
+value — `0`, `3200`, anything — is accepted with `result [0]` and the camera reports
+`colorTemperature: 5500` afterwards. The mode switches, the Kelvin setting does not.
+Do not build UI around it. [HW]
+
+### 3.3 Available methods (53 at capture time, movie mode)
+
+The count is **not fixed**. It tracks the camera's current state: after a burst of
+writes to ISO, shutter and white balance the list dropped to 50, with
+`getExposureCompensation` / `setExposureCompensation` gone, and returned to 53 once
+the camera settled. Treat the list below as one snapshot, not a specification, and
+re-read `getAvailableApiList` in your own session.
 
 - **Actions:** `actZoom`, `actHalfPressShutter`, `cancelHalfPressShutter`,
   `startLiveview`, `stopLiveview`, `startMovieRec`, `stopMovieRec`
@@ -182,23 +212,33 @@ creative style, picture effect, program shift), `zoomScale`, `batteryInfo`,
 `recordingTime`, `numberOfShots`, `autoPowerOff`, `lampMode`, `gpsStatus`,
 `bluetoothRemotePowerMode`, `temporarilyUnavailableApiList`. [HW/DOC via `getMethodTypes`]
 
-`getEvent` is edge-triggered: the first call returns the whole snapshot, later calls
-only what changed, and publication lags by a few hundred milliseconds. Read a getter
-(`getIsoSpeedRate`, `getFNumber`, …) when you need a guaranteed current value. [HW]
+`getEvent` with `params:[false]` returns the **whole state on every call**, not a delta:
+three consecutive calls each produced 84 array slots with the same 22 populated. Null
+slots are values that version does not fill. `params:[true]` (long poll) simply blocks
+until something changes and is not needed for polling. Values do lag slightly behind a
+write — allow a few hundred milliseconds, or read the dedicated getter
+(`getIsoSpeedRate`, `getFNumber`, …) when a guaranteed current value matters. [HW]
 
 ### 3.5 What is NOT available on this body/firmware
 
 | Method | Response | Meaning |
 |---|---|---|
 | `setShootMode("still")` | `error 1` | `getAvailableShootMode` returns only `movie`; the mode dial cannot be overridden by API [HW] |
-| `getZoomSetting` / `setZoomSetting` | `40401` | only `actZoom` exists — no zoom-mode switching [HW] |
+| `getZoomSetting` | `40401` | only `actZoom` exists — no zoom-mode switching [HW] |
+| `setZoomSetting("<any>")` | `error 3` for `optical`, `clearImageZoom`, `digitalZoom` and `bogus` alike | the method is defined but accepts no usable value here, so it is effectively dead [HW] |
 | `getFlashMode`, `getSelfTimer`, `getViewAngleMode`, `getContShootingMode` | `error 1` | disabled in the current mode |
 | `getFocusMode`, `getStillSize`, `getSceneSelection` | `40401` | not implemented |
-| `actTakePicture`, `awaitTakePicture`, `startBulbShooting`, `startContShooting` | absent from `getAvailableApiList` | no still capture through this API |
+| `actTakePicture`, `awaitTakePicture`, `startBulbShooting`, `startContShooting` | `error 5`, and absent from `getAvailableApiList` | no still capture through this API |
 
-Error codes observed: `1` = method not available in the current state, `40401` =
-not implemented on this model, `12` = no such method on that service, `14` = bad
-argument. `[0]` in `result` means success. [HW]
+Error codes observed on this body: `1` = method not available in the current state
+(also returned for a value that is *supported* but not *available*, e.g.
+`setFNumber("1.0")`), `3` = illegal argument, `5` = method defined but unavailable in
+this camera function (still capture in movie mode), `12` = no such method on that
+service, `40401` = not implemented on this model. Success is `result: [0]`, or
+`result: []` for methods declared to return nothing (`setMovieFileFormat`). The
+boundary between `1` and `5` is not documented by Sony; both appear for methods missing
+from `getAvailableApiList`, so treat `getAvailableApiList` as the authority rather than
+the code. [HW]
 
 ### 3.6 Exposure and zoom calls that were exercised
 
@@ -225,6 +265,20 @@ and long exposures. Pass them as exact strings (`"1/125"`, not `125`). [HW]
 Zoom position is an integer step counter, not millimetres; the observed rate was
 about 1–1.5 steps/s. [HW]
 
+**Always verify the readback, and allow settle time.** A write can return `result [0]`
+and still leave the camera on a neighbouring value. Consecutive writes issued back to
+back produced `setFNumber("8.0")` → `9.0`, `setFNumber("4.5")` → `4.0`, and a
+`setWhiteBalance("Daylight")` that read back as `Auto WB`; the same calls, each followed
+by a pause, landed correctly. `getFNumber` reports intermediate positions while the iris
+moves (7.1, then 4.0, then the real value), and a large jump takes longer to settle than
+a small one: `22 → 4.5` still read `4.0` after one second, then `4.5` on the next try.
+
+A sweep of all seventeen candidates with 0.9 s per step confirmed every value holds —
+**except `6.4`, which lands on `7.1`**: it exists in `getSupportedFNumber` as a
+generic 1/3-stop table entry, not as a real aperture of this lens. Space writes out and
+poll the getter until two consecutive reads agree; that is what `tools/sony_remote.py`
+does, and it prints a warning when the settled value differs from the requested one. [HW]
+
 ## 4. `tools/sony_remote.py`
 
 Small standard-library CLI written for this setup. Defaults `--host 192.168.122.1
@@ -232,12 +286,20 @@ Small standard-library CLI written for this setup. Defaults `--host 192.168.122.
 back after writing; `zoom` reads `zoomPosition` before and after and always sends
 `stop` in a `finally` block.
 
+Accepted `set` keys: `iso`, `shutter`, `aperture`, `quality`, `format`, `exposure`,
+`wb`. For `wb` the `--kelvin` value is range-checked against the camera's own
+`[max, min, step]` triple, and a temperature-only mode without `--kelvin` is refused
+instead of silently writing `0` (the camera would ignore it anyway — §3.1).
+
 ```sh
 python3 tools/sony_remote.py info
 python3 tools/sony_remote.py apis
 python3 tools/sony_remote.py set iso 400
 python3 tools/sony_remote.py set shutter 1/125
 python3 tools/sony_remote.py set aperture 5.6
+python3 tools/sony_remote.py set quality "100M 25p"
+python3 tools/sony_remote.py set format "XAVC S"
+python3 tools/sony_remote.py set wb Daylight
 python3 tools/sony_remote.py zoom in --seconds 2
 python3 tools/sony_remote.py zoom out --seconds 2
 python3 tools/sony_remote.py zoom in --step
@@ -264,7 +326,26 @@ python3 tools/sony_remote.py events
 
 All changed values were restored after testing.
 
-## 6. Literal `getAvailableApiList` (2026-12-14, movie mode)
+### 5.1 Re-verification and corrections (same day, second pass)
+
+A later audit against the live camera corrected five statements in the first draft of
+this document. They are listed so the earlier claims are not trusted more than measured:
+
+| First stated | Actually measured |
+|---|---|
+| `getEvent` returns changes after the first call | returns the **full state every call** (84 slots, 22 populated, three calls identical) |
+| `setZoomSetting` → `40401` | `getZoomSetting` → `40401`; `setZoomSetting` → `error 3` for every candidate value |
+| bad argument → `14` | bad argument → `3`; `5` also occurs (method defined, unavailable in this camera function) |
+| "53 methods" as the fixed inventory | state-dependent: 50 observed mid-session, 53 when settled |
+| `actZoom("in","1shot")` is a reliable single step | unreliable: twelve calls moved nothing, five earlier moved one step; `start`/`stop` is reliable |
+
+Also new: the service version is per method (`actZoom` at 1.8 → `error 12`), the
+white-balance Kelvin value is ignored (always 5500 K), and back-to-back writes can land
+on neighbouring values (§3.6).
+
+## 6. Literal `getAvailableApiList` (2026-12-14, movie mode, settled state)
+
+Snapshot, not a contract — see §3.3. Reproduce with `sony_remote.py apis`.
 
 ```
 actHalfPressShutter, actZoom, cancelHalfPressShutter,
