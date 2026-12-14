@@ -127,6 +127,8 @@ curl http://<camera>:10000/exit
 | the app's bar shows up in the HDMI stream | HDMI mirrors the panel, so the window title and the overlay are part of the picture | `FEATURE_NO_TITLE` + `FLAG_FULLSCREEN` in the app, then `/osd?v=0` |
 | the overlay is still in HDMI | an app's views are mirrored to both outputs | `setOSDOutput("DEVICE_ID_HDMI", "OSD_OUTPUT_OFF")` (§3); `/osd?v=0` removes the bar everywhere if the OSD layer is not what you see |
 | `pmca-console info` reports a different model | the body may carry a model-name patch | trust the hardware, not the string |
+| holding the camera leaves the screen black and the buttons dead | an open `CameraEx` session takes the camera from the firmware UI | give the body back with `/exit` when you want to shoot by hand |
+| the body restarts after pressing PLAY | same cause: the UI and the session fight over the camera | as above |
 
 ## 7. Limits
 
@@ -140,6 +142,13 @@ curl http://<camera>:10000/exit
 - **HDMI mirrors the panel, but the OSD layer can be split from it** (§3). The status bar
   is the OSD layer and can be sent to the panel only; the picture is mirrored. `/osd?v=0`
   remains the blunt instrument that removes the bar from both.
+- **The camera's own UI cannot be used while the app holds the camera.** Measured, so it
+  is not attempted again: a translucent activity still takes the buttons; moving the work
+  into a background service leaves a black screen and dead buttons; opening with
+  `setPreview(false)` and `setInheritSetting(true)` — Sony's own options — is no better,
+  and pressing PLAY then restarts the body. Sony's app gets both, and its manifest does
+  show an activity next to a service, but reproducing that arrangement was not enough
+  here. Treat the app as a streaming mode: it owns the camera, `/exit` hands it back.
 - **One app instance per body**, but this is exactly what makes several cameras cheap:
   each one gets its own DHCP address, so nothing collides and no gateway is needed.
 

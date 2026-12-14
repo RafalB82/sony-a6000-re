@@ -127,6 +127,8 @@ curl http://<kamera>:10000/exit
 | pasek aplikacji trafia do streamu HDMI | HDMI lustrzy panel, więc tytuł okna i nakładka są częścią obrazu | `FEATURE_NO_TITLE` + `FLAG_FULLSCREEN` w aplikacji, potem `/osd?v=0` |
 | nakładka nadal jest w HDMI po tym wszystkim | widoki aplikacji są lustrzone na oba wyjścia. `DisplayManager.controlGraphicsOutputAll(false)` ich nie rusza, a instalacja przez PMCA-RE zamiast `adb` niczego nie zmienia | tylko `/osd?v=0`; patrz §6 |
 | `pmca-console info` pokazuje inny model | body może mieć patchowaną nazwę modelu | wierz sprzętowi, nie stringowi |
+| trzymanie kamery zostawia czarny ekran i martwe przyciski | otwarta sesja `CameraEx` zabiera kamerę firmware'owemu UI | oddaj body przez `/exit`, gdy chcesz fotografować ręcznie |
+| body restartuje się po naciśnięciu PLAY | ta sama przyczyna: UI i sesja walczą o kamerę | j.w. |
 
 ## 7. Ograniczenia
 
@@ -140,6 +142,13 @@ curl http://<kamera>:10000/exit
 - **HDMI lustrzy panel, ale warstwę OSD da się od niego oddzielić** (§3). Pasek statusu
   to warstwa OSD i można ją wysłać tylko na panel; obraz jest lustrzony. `/osd?v=0`
   zostaje jako młotek, który usuwa pasek z obu.
+- **UI kamery nie da się używać, gdy aplikacja trzyma kamerę.** Zmierzone, żeby nie
+  próbować ponownie: przezroczysta aktywność nadal przejmuje przyciski; przeniesienie
+  pracy do usługi w tle daje czarny ekran i martwe przyciski; otwarcie z
+  `setPreview(false)` i `setInheritSetting(true)` — opcjami Sony — nic nie zmienia, a
+  naciśnięcie PLAY restartuje body. Aplikacja Sony dostaje jedno i drugie, a jej manifest
+  faktycznie ma aktywność obok usługi, ale odtworzenie tego układu tu nie wystarczyło.
+  Traktuj aplikację jako tryb streamu: jest właścicielem kamery, `/exit` oddaje ją.
 - **Jedna instancja aplikacji na body**, ale właśnie to czyni kilka kamer tanimi: każda
   dostaje własny adres z DHCP, więc nic się nie koliduje i żadna bramka nie jest potrzebna.
 
