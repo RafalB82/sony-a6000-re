@@ -40,6 +40,7 @@ The app opens the camera, renders its live view, shows an OSD and answers HTTP o
 | Shutter | `1/125` holds in M (applied a moment after the call) |
 | Aperture | `f/5.6` reached by stepping `incrementAperture`/`decrementAperture` |
 | Zoom | `startZoom(0, speed)` in, `startZoom(1, speed)` out, `stopZoom()` to end; `ZoomInfo` reports the position |
+| Clean HDMI output | no title bar, `FLAG_FULLSCREEN`, `/osd?v=0` |
 | Exit | `GET /exit` |
 
 ## 3. The five things this body insists on [HW]
@@ -82,6 +83,7 @@ curl http://<camera>:10000/
 curl "http://<camera>:10000/set?scene-mode=manual-exposure&iso=400&shutter=1/125"
 curl "http://<camera>:10000/set?aperture=5.6"
 curl "http://<camera>:10000/zoom?dir=in&speed=4&ms=400"
+curl "http://<camera>:10000/osd?v=0"        # clean picture on the LCD and in HDMI
 curl http://<camera>:10000/exit
 ```
 
@@ -94,6 +96,7 @@ curl http://<camera>:10000/exit
 | `am start` answers *"Activity not started…"* and no process appears | `adb install -r` left the old task behind | `adb uninstall` first, then install |
 | the router's 2.4 GHz APs disappear from every client | the router's STA is still trying to reach a camera AP that is switched off, and the radio wedges | disable that STA (or the `cam` interface), then `wifi reload` |
 | `MENU` does nothing | on this body the key arrives as a Sony `ScalarInput` code (514), not as an Android `KeyEvent` | exit over HTTP |
+| the app's bar shows up in the HDMI stream | HDMI mirrors the LCD, so the window title and the overlay are part of the picture | `FEATURE_NO_TITLE` + `FLAG_FULLSCREEN` in the app, then `/osd?v=0` |
 
 ## 6. Limits
 
@@ -104,6 +107,9 @@ curl http://<camera>:10000/exit
 - **Recording start/stop was not implemented.** `CameraEx` exposes
   `burstableTakePicture`, `cancelTakePicture`, interval recording and more through its
   listener interfaces; that is the obvious next step, not a measured result.
+- **HDMI mirrors the LCD.** Everything the app draws lands in the stream, so the status
+  bar has to be switched off with `/osd?v=0` for a clean picture; it cannot be shown on
+  the camera and hidden from HDMI at the same time.
 - **One app instance per body**, but this is exactly what makes several cameras cheap:
   each one gets its own DHCP address, so nothing collides and no gateway is needed.
 

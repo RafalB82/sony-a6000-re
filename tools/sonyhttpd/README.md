@@ -38,6 +38,7 @@ front"* without starting a process.
 | `/params` | every parameter `CameraEx` exposes, one `key=value` per line |
 | `/set?scene-mode=manual-exposure&shutter=1/125&iso=400&aperture=5.6` | write, then read back |
 | `/zoom?dir=in&speed=4&ms=400` | drive the zoom: `in` / `out`, `speed` 1–8, `ms` how long |
+| `/osd?v=0` / `?v=1` | hide or show the status bar — HDMI mirrors the LCD, so the bar is in the stream |
 | `/cls?name=com.sony.scalar.hardware.CameraEx` | reflection dump of a Sony class |
 | `/exit` | close the app |
 

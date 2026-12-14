@@ -8,6 +8,9 @@ import android.os.Handler;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.SurfaceHolder;
+import android.view.View;
+import android.view.Window;
+import android.view.WindowManager;
 import android.view.SurfaceView;
 import android.widget.FrameLayout;
 import android.widget.TextView;
@@ -61,6 +64,10 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // No window title bar: HDMI mirrors the LCD, and the bar would end up in the stream.
+        requestWindowFeature(Window.FEATURE_NO_TITLE);
+        getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,
+                WindowManager.LayoutParams.FLAG_FULLSCREEN);
 
         FrameLayout root = new FrameLayout(this);
         SurfaceView preview = new SurfaceView(this);
@@ -131,6 +138,18 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     }
 
     /** startZoom(direction, speed) for a while, then stopZoom(). */
+    /** Hides or shows the overlay: HDMI mirrors the LCD, so the bar would end up in the stream. */
+    private String setOsd(Map<String, String> q) {
+        String v = q.containsKey("v") ? q.get("v") : "1";
+        final boolean show = v.equals("1") || v.equalsIgnoreCase("on");
+        runOnUiThread(new Runnable() {
+            public void run() {
+                status.setVisibility(show ? View.VISIBLE : View.GONE);
+            }
+        });
+        return "osd " + (show ? "on" : "off") + "\n";
+    }
+
     private String cameraZoom(Map<String, String> q) {
         synchronized (lock) {
             if (camex == null) {
@@ -306,6 +325,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
 
             if (path.startsWith("/params")) {
                 body = cameraParams();
+            } else if (path.startsWith("/osd")) {
+                body = setOsd(parse(query));
             } else if (path.startsWith("/zoom")) {
                 body = cameraZoom(parse(query));
             } else if (path.startsWith("/cls")) {

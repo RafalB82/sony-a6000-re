@@ -40,6 +40,7 @@ Aplikacja otwiera kamerę, rysuje podgląd, pokazuje OSD i odpowiada po HTTP na
 | Migawka | `1/125` trzyma się w M (aplikuje się chwilę po wywołaniu) |
 | Przysłona | `f/5.6` osiągnięta krokami `incrementAperture`/`decrementAperture` |
 | Zoom | `startZoom(0, speed)` do tele, `startZoom(1, speed)` do szerokiego, `stopZoom()` kończy; `ZoomInfo` podaje pozycję |
+| Czyste HDMI | brak paska tytułu, `FLAG_FULLSCREEN`, `/osd?v=0` |
 | Wyjście | `GET /exit` |
 
 ## 3. Sześć rzeczy, na których to body stoi [HW]
@@ -82,6 +83,7 @@ curl http://<kamera>:10000/
 curl "http://<kamera>:10000/set?scene-mode=manual-exposure&iso=400&shutter=1/125"
 curl "http://<kamera>:10000/set?aperture=5.6"
 curl "http://<kamera>:10000/zoom?dir=in&speed=4&ms=400"
+curl "http://<kamera>:10000/osd?v=0"        # czysty obraz na LCD i w HDMI
 curl http://<kamera>:10000/exit
 ```
 
@@ -94,6 +96,7 @@ curl http://<kamera>:10000/exit
 | `am start` mówi *„Activity not started…"* i proces nie wstaje | `adb install -r` zostawił stary task | najpierw `adb uninstall`, potem instalacja |
 | AP-y 2,4 GHz routera znikają wszystkim klientom | STA routera wciąż próbuje dosięgnąć AP wyłączonej kamery i radio staje | wyłącz ten STA (albo interfejs `cam`), potem `wifi reload` |
 | `MENU` nic nie robi | na tym body klawisz przychodzi jako kod Sony `ScalarInput` (514), nie jako `KeyEvent` Androida | wyjście po HTTP |
+| pasek aplikacji trafia do streamu HDMI | HDMI lustrzy LCD, więc tytuł okna i nakładka są częścią obrazu | `FEATURE_NO_TITLE` + `FLAG_FULLSCREEN` w aplikacji, potem `/osd?v=0` |
 
 ## 6. Ograniczenia
 
@@ -104,6 +107,9 @@ curl http://<kamera>:10000/exit
 - **Start/stop nagrania nie zostało zaimplementowane.** `CameraEx` udostępnia
   `burstableTakePicture`, `cancelTakePicture`, nagrywanie interwałowe i inne przez
   interfejsy listenerów — to oczywisty następny krok, nie zmierzony wynik.
+- **HDMI lustrzy LCD.** Wszystko, co rysuje aplikacja, trafia do streamu, więc pasek
+  statusu trzeba wyłączyć przez `/osd?v=0`, żeby obraz był czysty; nie da się go pokazać
+  na kamerze i jednocześnie ukryć w HDMI.
 - **Jedna instancja aplikacji na body**, ale właśnie to czyni kilka kamer tanimi: każda
   dostaje własny adres z DHCP, więc nic się nie koliduje i żadna bramka nie jest potrzebna.
 
