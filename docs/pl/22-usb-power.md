@@ -176,6 +176,78 @@ i powiadamia UPM; A6000 nie ma ani `libBusPower.so`, ani `libUsbChargingApp.so`,
 `k_upm_is_usb_power_supply`. Do czystego streamu użyć apki LAN / wyłączyć OSD HDMI
 ([20](20-lan-control-app.md)).
 
+### 4.5 Pomijanie ekranu trybu USB w czasie działania (hot-plug) [HW]
+
+Ekran USB da się wyciszyć bez flashowania, przynajmniej gdy kabel jest podłączany po
+starcie Androida/helpera. To patch tekstu jądra w RAM, nakładany przez niewidzialny APK
+pomocniczy (`com.rafal.tweakboot`), uruchamiany broadcastem Sony
+`com.android.server.DAConnectionManagerService.BootCompleted` (standardowy
+`BOOT_COMPLETED` nie był dostarczany do Tweak na tym body). Wszystko siedzi w RAM i jest
+ładowane przez helper po każdym boocie; nic nie jest zapisywane do skompresowanych
+partycji `/usr` ani `/system`.
+
+**Skąd bierze się ekran.** Przy zmianie VBUS/CID jądro uruchamia `event_vbus_exec`
+(`0x401dab30`) i `event_cid_exec` (`0x401da984`). Poza wywołaniem `usb_event_add_queue`
+(`0x401da4a0`) obie funkcje wołają zarejestrowany callback sterownika OTG przez `blx r3`
+(`0x401dac04` w `event_vbus_exec`, `0x401daa40` w `event_cid_exec`). Zarejestrowany moduł
+`usb_portMonitor` wysyła komunikat OSAL (kolejka `0x00e942cd`, jest też w
+`libUsbControl.so`) do userlandowego `UsbControl`; jego FSM otwiera wtedy
+`/usr/share/app/viewUsbMTP.uxc` w `im.elf`. `/dev/usb/event` to druga, równoległa ścieżka.
+
+**Przetestowany zestaw patchy jądra.** Wirtualne jądra `0x40000000` mapuje się na
+fizyczne `0x80000000` (`fizyczne = wirtualne + 0x40000000`), więc słowa tekstu jądra
+A6000 3.21 są zapisywane przez `/dev/mem` pod:
+
+| Wirtualne | Fizyczne | Słowo | Efekt |
+|---|---|---|---|
+| `0x401dac88` | `0x801dac88` | `0xe1a00000` | NOP `bl usb_event_add_queue` w `event_vbus_exec` |
+| `0x401dac04` | `0x801dac04` | `0xe1a00000` | NOP `blx r3` callbacku sterownika w `event_vbus_exec` |
+| `0x401daa40` | `0x801daa40` | `0xe1a00000` | NOP `blx r3` callbacku sterownika w `event_cid_exec` |
+| `0x401da4a0` | `0x801da4a0` | `0xe3a00000` | `mov r0, #0` — `usb_event_add_queue` jako no-op |
+| `0x401da4a4` | `0x801da4a4` | `0xe12fff1e` | `bx lr` (zwraca 0) |
+
+Offset'y dotyczą konkretnie jądra A6000 3.21; przed użyciem na innym firmware trzeba je
+wyliczyć z `/proc/kallsyms` i żywego tekstu. Zapis działa natychmiast (sprawdzone
+tymczasowym patchem `sys_getpid`, potem przywróconym). Po pełnym zestawie
+`viewUsbMTP.uxc` nie ma w `/proc/148/maps` po hot-plugu, a aparat zostaje w normalnym UI.
+Wcześniejsze częściowe patche (tylko callback/kolejka w `event_vbus_exec`) przepuszczały
+ekran ścieżką callbacku z `event_cid_exec`, więc potrzebne są wszystkie cztery miejsca.
+
+**Zachowanie helpera.** Helper trzyma flagę autobootu w trwałym pliku vfat
+`/data/local/tmp/tweakboot_enabled` (`/data/data` jest na `ram8`; wymuszony reboot
+przywrócił tam starszy snapshot i zgubił preferencje Tweak/helpera). Po broadcastcie
+bootu czyta flagę, nakłada cztery patche jądra dołączonym statycznym binarką `mempatch`,
+uruchamia Wi-Fi, `telnetd` i `adbd` oraz wysyła `USB_CHG_IC_SET` dołączonym
+`adjseq.elf` i stockowym `/usr/bin/adjstctl.elf` (ta sama kolejność co §4.4). Logi:
+`/tmp/usbpatch.log`, `/tmp/usbchg.log`. Przełącznik ADB w Tweak nauczyliśmy szukać też
+ścieżki `libadbd.so` helpera (`/data/lib/com.rafal.tweakboot/lib/libadbd.so`); wcześniej
+pokazywał ADB wyłączone, mimo że port 5555 żył.
+
+**Zweryfikowana procedura [HW].** Włącz aparat **bez** USB, poczekaj aż Wi-Fi/helper
+będą gotowe (BootCompleted pojawia się ~11 s po starcie Androida; łączenie Wi-Fi może
+potrwać dłużej), a potem podłącz kabel USB: ekran MTP / *Sprawdź podłączone urządzenie*
+się nie pojawia, a zasilanie z USB zostaje włączone. Gdy kabel jest już podłączony przy
+włączaniu, pierwsze zdarzenia VBUS/CID docierają do `im.elf` (~1,4 s) przed startem
+helpera (~11 s), ekran USB wyskakuje, a klawisze go nie zamykają (trzeba power cycle).
+Obecny działający sposób to więc **boot bez kabla, potem podłączenie po starcie helpera**.
+Bateria musi mieć dość ładunku na boot; przy wyłączonym aparacie ładowanie z USB działa
+(~1,5 A).
+
+**Odłożone — hook wczesnego bootu.** Żeby obsłużyć boot z już podłączonym kablem, jądro
+trzeba załatać przed startem `im.elf`. Planowany był hook inita przez
+`/setting/mode/dmode` + `/setting/env.txt`: na hoście/QEMU `sbin/init` czyta
+`/setting/mode/dmode`, ustawia `is_oreore_env`, czyta `/setting/env.txt` i woła `putenv`
+przed startem bootina, a wrapper `/tmp/im.elf` wołający `mempatch` i potem
+`exec /usr/bin/im.elf` dostaje `PATH=/tmp:...` i `TWEAKBOOT=1`. Na fizycznym aparacie to
+nie zadziałało: `/proc/1/environ` i `/proc/134/environ` mają domyślny `PATH` i brak
+`TWEAKBOOT`; `dmode=3k` nie dał `LD_PRELOAD` w środowisku bootina, choć pliki były na
+zamontowanym `/setting`. Trzeba sprawdzić, czy faktycznie bootowane initrd pochodzi z WBI
+innego obrazu, albo czemu `check_mode_file` nie widzi `/setting/mode/dmode` przed
+`check_oreore2`; inny wczesny hook albo kontrolowana edycja surowej partycji wymagałyby
+planu odzysku. Pozostałości do tego śledztwa: `/setting/env.txt` (tylko `PATH=...` +
+`TWEAKBOOT=1`), `/tmp/im.elf`, `/tmp/mempatch`; `dmode` przywrócone do `3`. Czysty,
+trwały tryb USB Power Supply (odcięte dane jak w A6300) to nadal osobny port z §6.
+
 ## 5. Emulator [E]
 
 Maszyna QEMU `sony-a6000` (zewnętrzna linia `a6000-qemu`, dok. [17](17-emulator-i-isp.md))
@@ -243,8 +315,10 @@ NAND jest otwierany z `nand-snapshot=on`; zapisy gościa są odrzucane.
 ## 8. Co zrobić zamiast tego
 
 Do streamu aparat może jechać z USB **bez flashowania** rozkazem z §4.4 (`0x02 0x0a 0x00`,
-bez ładowania, limit 1500 mA); zastrzeżenia: trzeba go ponowić po każdym power cycle i
-aparat nadal pokazuje ekran trybu USB. **Dummy NP-FW50** (Sony AC-PW20 albo dummy USB-C PD)
+bez ładowania, limit 1500 mA); helper z §4.5 ponawia go przy starcie i wycisza ekran trybu
+USB A6000 przy hot-plugu. Obecny przetestowany sposób to: boot bez USB, poczekać na
+Wi-Fi/helper, potem podłączyć USB (§4.5); boot z już podłączonym kablem nadal wymaga
+odłożonego hooka wczesnego bootu. **Dummy NP-FW50** (Sony AC-PW20 albo dummy USB-C PD)
 omija stos USB i ekran trybu całkowicie. Ładowarka dodaje też opóźnienie Wi-Fi
 (15 → 137 ms średniego pinga w jednym pomiarze).
 
