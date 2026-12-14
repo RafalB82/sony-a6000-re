@@ -43,6 +43,26 @@ here:
 `ScalarInput.getKeyStatus(code)` gives the held state for the ones that are switches
 rather than events (clicks and turns).
 
+
+### What this body actually does [HW]
+
+Measured on an A6000 with a plain app (installed over ADB) holding the camera:
+
+- The keys **do** arrive as ordinary `KeyEvent`s, with the physical key in
+  `event.getScanCode()`. A logger shows the top dial as 525/526 and the rear dial as
+  528/529.
+- The **top dial is also handled by the firmware**: turning it changes the aperture even
+  while the app owns the camera. An app that maps 525/526 on top of that would move the
+  iris twice.
+- The **rear dial is not handled by anyone**: 528/529 arrive and nothing happens, so the
+  app maps them (shutter, through `CameraEx.incrementShutterSpeed`/`decrementShutterSpeed`).
+- `MENU` reaches the app as a `KeyEvent` too, but the app reads it as a level with
+  `ScalarInput.getKeyStatus(ISV_KEY_MENU)` and toggles its OSD on the rising edge.
+- The **dial counters do not move**: `ISV_DIAL_KURU_CLOCKWISE`, `ISV_DIAL_1_CLOCKWISE` and
+  their counter-clockwise twins stay at 0 while the dials turn. Polling them, the way
+  `AppRoot`'s status table suggests, yields nothing on this body — the events are the
+  source.
+
 ## 3. What actually moves the camera
 
 The API setters do not reach into the firmware. They go through a family of proxies:

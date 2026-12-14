@@ -45,6 +45,20 @@ front"* without starting a process.
 | `/cls?name=com.sony.scalar.hardware.CameraEx` | reflection dump of a Sony class |
 | `/exit` | close the app: the camera, the display and the listening socket are released |
 
+## Keys
+
+The camera's keys arrive as ordinary `KeyEvent`s with the physical key in
+`event.getScanCode()`. Two of them are worth knowing:
+
+- **525 / 526** — the top dial. The firmware applies it as well (it moves the aperture on
+  its own), so the app must not map it, or the iris moves twice.
+- **528 / 529** — the rear dial. Nothing handles it, so the app drives the shutter with
+  `CameraEx.incrementShutterSpeed` / `decrementShutterSpeed`.
+
+`MENU` is read as a level through `ScalarInput.getKeyStatus(ISV_KEY_MENU)` and toggles the
+OSD. The dial *counters* (`ISV_DIAL_*_CLOCKWISE`) stay at zero on this body; the events are
+the source of truth.
+
 ## Notes
 
 - The camera is opened once through `CameraEx` and held: the exposure mode only survives

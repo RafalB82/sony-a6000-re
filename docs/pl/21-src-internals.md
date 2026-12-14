@@ -42,6 +42,24 @@ Autorytatywna tablica to `AppRoot.USER_KEYCODE` (74 stałe). Te, które mają zn
 `ScalarInput.getKeyStatus(code)` podaje stan wciśnięcia dla tych, które są przełącznikami,
 a nie zdarzeniami (kliki i obroty).
 
+
+### Co robi to body naprawdę [HW]
+
+Zmierzone na A6000 ze zwykłą aplikacją (wgraną po ADB) trzymającą kamerę:
+
+- Klawisze **dochodzą** jako zwykłe `KeyEvent`, a fizyczny klawisz jest w
+  `event.getScanCode()`. Logger pokazuje tarczę górną jako 525/526, a pokrętło z tyłu jako
+  528/529.
+- **Tarczę górną obsługuje też firmware**: kręcenie nią zmienia przysłonę nawet wtedy, gdy
+  to aplikacja ma kamerę. Aplikacja mapująca 525/526 dodatkowo ruszyłaby przysłoną dwa razy.
+- **Pokrętła z tyłu nie obsługuje nikt**: 528/529 przychodzą i nic się nie dzieje, więc
+  mapuje je aplikacja (migawka, przez `CameraEx.incrementShutterSpeed`/`decrementShutterSpeed`).
+- `MENU` też dociera jako `KeyEvent`, ale aplikacja czyta je jako poziom przez
+  `ScalarInput.getKeyStatus(ISV_KEY_MENU)` i przełącza OSD na zboczu.
+- **Liczniki obrotów się nie ruszają**: `ISV_DIAL_KURU_CLOCKWISE`, `ISV_DIAL_1_CLOCKWISE`
+  i ich odpowiedniki przeciwne stoją na 0, mimo kręcenia. Polling ich — tak, jak sugeruje
+  tablica statusów w `AppRoot` — nic nie daje na tym body; źródłem są zdarzenia.
+
 ## 3. Co naprawdę rusza kamerą
 
 Settery API nie sięgają do firmware'u. Idą przez rodzinę proxy:
