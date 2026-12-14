@@ -1,4 +1,4 @@
-# 22 — USB Power Supply: the A6300/A6500 feature that does not port
+# 22 — USB power on the A6000: no-flash power, screen bypass and the A6300/A6500 feature
 
 [20](20-lan-control-app.md) leaves the camera on a USB charger while it runs. The A6000
 refuses to use that power: the port enumerates (Mass Storage, MTP, or *Check the connected
@@ -11,7 +11,9 @@ machine. `[HW]` = physical camera, `[E]` = emulator, `[S]` = files.
 
 > **Result.** The sibling kernel/UPM modules do not port (§4.2–§4.3), but the A6000 does
 > not need them to **run from USB**: the stock Darwin accepts the `USB_CHG_IC_SET` order
-> and switches the OZ8072 power path on without flashing (§4.4) `[HW]`.
+> and switches the OZ8072 power path on without flashing (§4.4) `[HW]`. A RAM-patch helper
+> re-applies it after boot and suppresses the USB mode screen on hot-plug (§4.5) `[HW]`;
+> booting with the cable already connected still needs the deferred early-boot hook.
 
 ## 1. What the feature does
 
@@ -169,21 +171,30 @@ telnet and ADB up) read **550–790 mA** on the external USB meter (2.75–3.95 
 camera, and the 1500 mA input limit (`0x02`) leaves only 0.7–0.95 A of headroom for
 charging.
 
+**Camera-side current telemetry.** The camera itself does not expose USB input current:
+Linux has no `/sys/class/power_supply` or hwmon and the A6000 does not register
+`usb/buspwr`; `ACV_V` reads 0, `GeneralAD`/`SystemAD` do not answer, and UPM `IB_CURRENT`
+(`0xd03 0x4005 b:0x01`) reads 0 while `BATT_V` (`0xd01 0x10`) is only a one-byte
+battery-voltage ADC. The configured input limit (`0x02` = 1500 mA) is known from the
+command, but actual USB current needs an external meter `[HW]`.
+
 So the OZ8072 power-path bit plus a current limit is enough to run the A6000 from USB
 without the UPM state machine. It does **not** give battery charging while the camera is
 on (the same is true of A6300/A6500 USB Power Supply) and it is unsupervised (no
 temperature/full-charge logic); use the non-charging `0x02 0x0a 0x00` for streaming.
 
 The order lives in Darwin RAM and does not survive a power cycle: after a reboot the body
-is back to stock and the command has to be applied again. The USB mode screen is unchanged:
-a service supply provides VBUS without a USB host, so the A6000 shows its MTP / *Could not
-find the connected device* screen. `echo 2 > /proc/udm/usb_portMonitor` (`rc=0`) and
-`rmmod usb_portMonitor` (`rc=0`) did not change the screen; unloading the gadget function
+is back to stock and the command has to be applied again. Without the helper of §4.5 the
+USB mode screen is unchanged: a service supply provides VBUS without a USB host, so the
+A6000 shows its MTP / *Could not find the connected device* screen.
+`echo 2 > /proc/udm/usb_portMonitor` (`rc=0`) and `rmmod usb_portMonitor` (`rc=0`) did not
+change the screen; unloading the gadget function
 modules (`usbg_stillimage`, `usbg_storage`, `usbg_sen`) took the Linux side/network down
 and needed a power cycle — do not do it. A6300 avoids that screen because `libBusPower.so`
 stops the gadget (`UsbCtrl_StopGadgetBusPower`) and notifies UPM; A6000 has neither
 `libBusPower.so` nor `libUsbChargingApp.so` nor `k_upm_is_usb_power_supply`. For a clean
-stream use the LAN app / HDMI OSD off ([20](20-lan-control-app.md)).
+stream use the LAN app / HDMI OSD off ([20](20-lan-control-app.md)) and the runtime screen
+bypass in §4.5.
 
 ### 4.5 Runtime bypass of the USB mode screen (hot-plug) [HW]
 

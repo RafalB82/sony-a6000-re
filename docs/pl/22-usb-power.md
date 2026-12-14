@@ -1,4 +1,4 @@
-# 22 — USB Power Supply: funkcja A6300/A6500, której nie da się przenieść
+# 22 — Zasilanie USB w A6000: bezflashowe zasilanie, pomijanie ekranu i funkcja A6300/A6500
 
 [20](20-lan-control-app.md) zostawia aparat na ładowarce USB podczas pracy. A6000 nie
 chce z tego zasilania korzystać: port się enumeruje (Mass Storage, MTP albo *Check the
@@ -12,6 +12,9 @@ Zmierzone na A6000 3.21, A6300 2.01 i A6500 1.06 oraz na maszynie QEMU `sony-a60
 > **Wynik.** Moduły kernel/UPM bliźniaków się nie przenoszą (§4.2–§4.3), ale A6000 nie
 > potrzebuje ich, żeby **jechać z USB**: stockowy Darwin przyjmuje rozkaz
 > `USB_CHG_IC_SET` i włącza ścieżkę zasilania OZ8072 bez flashowania (§4.4) `[HW]`.
+> Helper z patchem RAM ponawia go po starcie i pomija ekran trybu USB przy hot-plugu
+> (§4.5) `[HW]`; boot z już podłączonym kablem nadal wymaga odłożonego hooka wczesnego
+> bootu.
 
 ## 1. Co robi ta funkcja
 
@@ -167,21 +170,29 @@ włączone) pokazał **550–790 mA** na zewnętrznym mierniku USB (2,75–3,95 
 aparatu, a limit wejściowy 1500 mA (`0x02`) zostawia tylko 0,7–0,95 A zapasu na
 ładowanie.
 
+**Telemetria prądu w aparacie.** Sam aparat nie udostępnia prądu wejściowego USB: Linux
+nie ma `/sys/class/power_supply` ani hwmon, a A6000 nie rejestruje `usb/buspwr`; `ACV_V`
+zwraca 0, `GeneralAD`/`SystemAD` nie odpowiadają, a `IB_CURRENT` w UPM
+(`0xd03 0x4005 b:0x01`) zwraca 0, podczas gdy `BATT_V` (`0xd01 0x10`) to tylko
+jednobajtowy ADC napięcia baterii. Ze zlecenia znany jest skonfigurowany limit wejściowy
+(`0x02` = 1500 mA), ale rzeczywisty prąd USB wymaga zewnętrznego miernika `[HW]`.
+
 Czyli bit ścieżki zasilania OZ8072 plus limit prądu wystarczą, żeby A6000 chodził z USB bez
 maszyny stanu UPM. To **nie** daje ładowania baterii przy włączonym aparacie (tak samo jest
 w USB Power Supply A6300/A6500) i nie ma nadzoru (temperatura/koniec ładowania); do
 streamu używać wariantu bez ładowania `0x02 0x0a 0x00`.
 
 Rozkaz żyje w RAM Darwina i nie przetrwa power cycle: po restarcie body wraca do stocku
-i trzeba wysłać komendę ponownie. Ekran trybu USB się nie zmienia: zasilacz serwisowy daje
-VBUS bez hosta USB, więc A6000 pokazuje ekran MTP / *Could not find the connected device*.
+i trzeba wysłać komendę ponownie. Bez helpera z §4.5 ekran trybu USB się nie zmienia:
+zasilacz serwisowy daje VBUS bez hosta USB, więc A6000 pokazuje ekran MTP / *Could not find
+the connected device*.
 `echo 2 > /proc/udm/usb_portMonitor` (`rc=0`) ani `rmmod usb_portMonitor` (`rc=0`) nie
 zmieniły ekranu; wyładowanie modułów funkcji gadget (`usbg_stillimage`, `usbg_storage`,
 `usbg_sen`) położyło stronę Linux/sieć i wymagało power cycle — **nie robić tego**. A6300
 omija ten ekran, bo `libBusPower.so` zatrzymuje gadget (`UsbCtrl_StopGadgetBusPower`)
 i powiadamia UPM; A6000 nie ma ani `libBusPower.so`, ani `libUsbChargingApp.so`, ani
 `k_upm_is_usb_power_supply`. Do czystego streamu użyć apki LAN / wyłączyć OSD HDMI
-([20](20-lan-control-app.md)).
+([20](20-lan-control-app.md)) oraz pomijania ekranu w czasie działania z §4.5.
 
 ### 4.5 Pomijanie ekranu trybu USB w czasie działania (hot-plug) [HW]
 

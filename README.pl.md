@@ -44,7 +44,7 @@ Uporządkowana baza wiedzy o platformie ILCE-6000:
 | 19 | [Sterowanie a6100 przez LAN](docs/pl/19-sony-remote-lan.md) | Darmowa bramka OpenWrt STA + NAT do AP `DIRECT-xxxx` kamery; pełna inwentaryzacja API, sterowanie ekspozycją i zoomem, sprawdzone na sprzęcie; §8 zapisuje negatywny wynik na A6000 dla wariantu „kamera wchodzi do LAN" |
 | 20 | [A6000 jako klient LAN: sterowanie po HTTP z aplikacji](docs/pl/20-lan-control-app.md) | Aplikacja PMCA, która nie dotyka Wi-Fi: podgląd, HTTP na `:10000`, ISO/migawka/tryb ekspozycji i przysłona przez `CameraEx`, oraz pięć rzeczy, które to body odrzuca |
 | 21 | [Wnętrze Smart Remote Control Sony'ego](docs/pl/21-src-internals.md) | Zdekompilowana aplikacja: mapa modułów, 74 scan cody i skąd się biorą, jak jej settery docierają do kamery oraz OSD per urządzenie, które trzyma HDMI czyste |
-| 22 | [USB Power Supply: funkcja A6300/A6500, której nie da się przenieść](docs/pl/22-usb-power.md) | Dlaczego moduły bliźniaka się nie przenoszą i sprawdzona bezflashowa droga `USB_CHG_IC_SET`, która zasila A6000 z USB przez ścieżkę OZ8072 |
+| 22 | [Zasilanie USB w A6000: bezflashowe zasilanie, pomijanie ekranu i funkcja A6300/A6500](docs/pl/22-usb-power.md) | Dlaczego moduły bliźniaka się nie przenoszą; sprawdzona bezflashowa droga `USB_CHG_IC_SET` przez ścieżkę OZ8072; helper `tweakboot` i patch RAM pomijający ekran trybu USB przy hot-plugu; pobór prądu i ograniczenie bootu z podłączonym kablem |
 | — | [Referencja E-mount](docs/pl/e_mount_re.md) | Styki, punkty sondowania, UART serwisowy i jak zrzucić magistralę obiektywu |
 | — | [Źródła](docs/pl/99-zrodla.md) | Odnośniki z oceną wiarygodności |
 
@@ -82,11 +82,12 @@ zabiera radio na własny AP, a link STA gaśnie (§8).
 | **A6000 startuje w QEMU** z samego oficjalnego updatera; gamma ISP, matryca kolorów, saturacja, ostrość i gainy WB zmierzone na prawdziwym egzemplarzu 3.21, plus mody RAM-only: menu, Look i RAW 6 MP | raportowane przez zewnętrznego kontrybutora, nie przez autora — patrz [17](docs/pl/17-emulator-i-isp.md) |
 | **Migawka elektroniczna działa** na zewnętrznym CFW od 3.30, skalibrowana w firmware 3.77; seria CFW doszła do 4.35, a odtwarzanie wideo („FILM-PB-1”) okazało się skutkiem zimnego startu stock 3.21 i złej mapy DMM, nie patcha — działa z poprawioną mapą | raportowane przez zewnętrznego kontrybutora, jedna kamera — patrz [18](docs/pl/18-cfw-wbi-film-wideo.md) §6/§11 |
 | **a6100 osiągalna z LAN bez nowego sprzętu** — istniejący router OpenWrt jako klient AP `DIRECT-xxxx` kamery + NAT; `actZoom` oraz ISO/migawka/przysłona zapisywalne w trybie movie/manual | zweryfikowane na fizycznym aparacie — patrz [19](docs/pl/19-sony-remote-lan.md) |
+| **A6000 jedzie z USB bez flashowania.** Rozkaz Darwina `USB_CHG_IC_SET` włącza ścieżkę zasilania OZ8072; helper z patchem RAM ponawia go przy starcie, pomija ekran trybu USB przy hot-plugu i autostartuje Wi-Fi/telnet/ADB. Działający sposób: boot bez USB, poczekać na helper, potem podłączyć USB; pobór 550–790 mA | zweryfikowane na fizycznym aparacie — patrz [22](docs/pl/22-usb-power.md) §4.4–§4.5 |
 
 ## Zawartość repozytorium
 
 ```
-docs/en/            dokumenty angielskie (01–19, 99) + e_mount_re.md
+docs/en/            dokumenty angielskie (01–22, 99) + e_mount_re.md
 docs/pl/            polskie tłumaczenia tego samego zestawu
 docs/pl/raw/        oryginalne polskie notatki robocze (materiał źródłowy)
 tools/backup.py     CLI do Backup.bin: info / list / get / known / diff

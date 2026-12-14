@@ -44,7 +44,7 @@ A structured knowledge base about the ILCE-6000 platform:
 | 19 | [a6100 remote control over LAN](docs/en/19-sony-remote-lan.md) | Zero-cost OpenWrt STA + NAT gateway to the camera's `DIRECT-xxxx` AP; full API inventory, exposure/zoom control, verified on hardware; §8 records the A6000 negative result for letting the camera join the LAN instead |
 | 20 | [A6000 as a LAN client: HTTP control from an app](docs/en/20-lan-control-app.md) | A PMCA app that never touches Wi-Fi: live view, HTTP on `:10000`, ISO/shutter/exposure mode and aperture through `CameraEx`, and the five things this body refuses |
 | 21 | [Inside Sony's Smart Remote Control](docs/en/21-src-internals.md) | The decompiled app: module map, the 74 scan codes and where they come from, how its setters reach the camera, and the per-device OSD that keeps HDMI clean |
-| 22 | [USB Power Supply: the A6300/A6500 feature that does not port](docs/en/22-usb-power.md) | Why the sibling modules do not transfer, and the verified no-flash `USB_CHG_IC_SET` route that runs the A6000 from USB through the OZ8072 power path |
+| 22 | [USB power on the A6000: no-flash power, screen bypass and the A6300/A6500 feature](docs/en/22-usb-power.md) | Why the sibling modules do not transfer; the verified no-flash `USB_CHG_IC_SET` route through the OZ8072 power path; the `tweakboot` helper and RAM patch that hide the USB mode screen on hot-plug; current draw and the boot-with-cable limit |
 | — | [E-mount electrical reference](docs/en/e_mount_re.md) | Contacts, probe points, service UART, and how to capture the lens bus |
 | — | [Sources](docs/en/99-sources.md) | References with a credibility grade per source |
 
@@ -81,6 +81,7 @@ the radio for its own AP and the station link dies (§8).
 | **A6000 boots in QEMU** from the official updater alone; ISP gamma, colour matrix, saturation, sharpness and WB gains were measured on a real 3.21 body, with RAM-only menu, Look and 6 MP-RAW mods | reported by an external contributor, not by the author — see [17](docs/en/17-emulator-and-isp.md) |
 | The **electronic shutter works** on the external CFW since 3.30, calibrated in firmware 3.77; the CFW series is now at 4.35, and video playback — once "FILM-PB-1" — was traced to the cold boot of stock 3.21 plus a wrong DMM map, not to a patch; it plays with the corrected map | reported by an external contributor, one camera — see [18](docs/en/18-cfw-wbi-film-video.md) §6/§11 |
 | **a6100 reachable from LAN with zero new hardware** — the existing OpenWrt router joins the camera's `DIRECT-xxxx` AP as a client and NATs it to LAN; `actZoom` and ISO/shutter/aperture are writable in movie/manual mode | verified on physical hardware — see [19](docs/en/19-sony-remote-lan.md) |
+| **A6000 runs from USB without flashing.** Darwin's `USB_CHG_IC_SET` order switches the OZ8072 power path on; a RAM-patch helper re-applies it at boot, hides the USB mode screen on hot-plug and autostarts Wi-Fi/telnet/ADB. Working recipe: boot without USB, wait for the helper, then plug USB; running draw is 550–790 mA | verified on physical hardware — see [22](docs/en/22-usb-power.md) §4.4–§4.5 |
 
 ## Repository contents
 
