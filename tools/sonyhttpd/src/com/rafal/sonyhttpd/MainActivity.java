@@ -7,6 +7,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.util.Log;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.SurfaceHolder;
 import android.view.View;
 import android.view.Window;
@@ -63,6 +64,11 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private Object displayManager;
     private volatile boolean graphicsOff;
     private int restartTries;
+    private final StringBuilder keyLog = new StringBuilder();
+    private volatile String scalarState = "-";
+    private final java.util.concurrent.ExecutorService camExec =
+            java.util.concurrent.Executors.newSingleThreadExecutor();
+    private volatile boolean cameraStuck;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -95,6 +101,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
 
         acquireWakeLock();
         startServer();
+        startKeyPolling();
     }
 
     // ---- camera ---------------------------------------------------------------
@@ -442,17 +449,37 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             String body;
 
             if (path.startsWith("/params")) {
-                body = cameraParams();
+                body = withCamera(new java.util.concurrent.Callable<String>() {
+                    public String call() {
+                        return cameraParams();
+                    }
+                });
+            } else if (path.startsWith("/keys")) {
+                synchronized (keyLog) {
+                    body = "scalar: " + scalarState + "\n"
+                            + (keyLog.length() == 0 ? "(no key events)\n" : keyLog.toString());
+                }
+                type = "text/plain; charset=utf-8";
             } else if (path.startsWith("/disp")) {
                 body = displayCtl(parse(query));
             } else if (path.startsWith("/osd")) {
                 body = setOsd(parse(query));
             } else if (path.startsWith("/zoom")) {
-                body = cameraZoom(parse(query));
+                final Map<String, String> zq = parse(query);
+                body = withCamera(new java.util.concurrent.Callable<String>() {
+                    public String call() {
+                        return cameraZoom(zq);
+                    }
+                });
             } else if (path.startsWith("/cls")) {
                 body = dumpClass(parse(query).get("name"));
             } else if (path.startsWith("/set")) {
-                body = cameraSet(parse(query));
+                final Map<String, String> sq = parse(query);
+                body = withCamera(new java.util.concurrent.Callable<String>() {
+                    public String call() {
+                        return cameraSet(sq);
+                    }
+                });
             } else if (path.startsWith("/exit")) {
                 body = "closing\n";
             } else {
@@ -651,12 +678,18 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                     String deno = p.get("shutter-speed-deno");
                     String apr = p.get("aperture");
                     String mode = p.get("scene-mode");
+                    // Sony's footer line: shutter, aperture, ISO — plus EV and the mode.
                     sb.append("ISO ").append("0".equals(iso) ? "AUTO" : iso);
                     sb.append("   ").append(nume).append('/').append(deno);
                     if (apr != null && apr.length() > 0) {
                         sb.append("   f/").append(Double.parseDouble(apr) / 100.0);
                     }
-                    sb.append("   ").append(mode);
+                    String ev = p.get("exposure-compensation");
+                    if (ev != null && ev.length() > 0) {
+                        sb.append("   EV ").append(Integer.parseInt(ev) > 0 ? "+" : "")
+                                .append(ev);
+                    }
+                    sb.append("   ").append(shortMode(mode));
                     sb.append("   ").append(zoomInfo);
                 } catch (Throwable t) {
                     sb.append("params failed: ").append(t);
@@ -668,6 +701,212 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 status.setText(sb.toString());
             }
         });
+    }
+
+    /** M in one letter, the way the camera's own OSD writes it. */
+    private String shortMode(String mode) {
+        if (mode == null) {
+            return "?";
+        }
+        if (mode.startsWith("manual")) {
+            return "M";
+        }
+        if (mode.startsWith("shutter")) {
+            return "S";
+        }
+        if (mode.startsWith("aperture")) {
+            return "A";
+        }
+        if (mode.startsWith("program")) {
+            return "P";
+        }
+        return mode;
+    }
+
+    // ---- keys -----------------------------------------------------------------
+
+    /**
+     * No key ever arrives as a KeyEvent on this body: a plain application is given none.
+     * Sony's app reads the hardware directly instead — ScalarInput.getKeyStatus() on the
+     * dial counters and on the buttons — and so does this, because the camera keys are
+     * counters and levels rather than events.
+     */
+    private void startKeyPolling() {
+        Thread t = new Thread(new Runnable() {
+            public void run() {
+                try {
+                    Class<?> si = Class.forName("com.sony.scalar.sysutil.ScalarInput");
+                    Method gks = si.getMethod("getKeyStatus", int.class);
+                    int kuruCWc = si.getField("ISV_DIAL_KURU_CLOCKWISE").getInt(null);
+                    int kuruCCWc = si.getField("ISV_DIAL_KURU_COUNTERCW").getInt(null);
+                    int d1CWc = si.getField("ISV_DIAL_1_CLOCKWISE").getInt(null);
+                    int d1CCWc = si.getField("ISV_DIAL_1_COUNTERCW").getInt(null);
+                    int menuC = si.getField("ISV_KEY_MENU").getInt(null);
+                    int dispC = si.getField("ISV_KEY_DISP").getInt(null);
+
+                    int kuruCW = status(gks, kuruCWc);
+                    int kuruCCW = status(gks, kuruCCWc);
+                    int d1CW = status(gks, d1CWc);
+                    int d1CCW = status(gks, d1CCWc);
+                    boolean menuWas = status(gks, menuC) == 1;
+                    boolean dispWas = status(gks, dispC) == 1;
+
+                    while (true) {
+                        Thread.sleep(25);
+
+                        int c1 = status(gks, kuruCWc);
+                        int c2 = status(gks, kuruCCWc);
+                        int e1 = status(gks, d1CWc);
+                        int e2 = status(gks, d1CCWc);
+                        boolean menu = status(gks, menuC) == 1;
+                        boolean disp = status(gks, dispC) == 1;
+
+                        scalarState = "kuru " + kuruCW + "/" + kuruCCW + " -> " + c1 + "/" + c2
+                                + "  dial1 " + d1CW + "/" + d1CCW + " -> " + e1 + "/" + e2
+                                + "  menu=" + menu + " disp=" + disp;
+
+                        // The dial counters stay at zero on this body; the dials arrive as
+                        // KeyEvents instead (scan 525/526 top, 528/529 rear).
+                        kuruCW = c1;
+                        kuruCCW = c2;
+                        d1CW = e1;
+                        d1CCW = e2;
+
+                        if (menu && !menuWas) {
+                            toggleOsd();
+                        }
+                        if (disp && !dispWas) {
+                            toggleOsd();
+                        }
+                        menuWas = menu;
+                        dispWas = disp;
+                    }
+                } catch (Throwable t2) {
+                    Log.e(TAG, "key polling stopped", t2);
+                }
+            }
+        }, "sonykeys");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    /**
+     * Runs a camera operation with a deadline. A blocked native call cannot be interrupted,
+     * so the task thread stays stuck; what this buys is that the HTTP side keeps answering
+     * and reports the freeze instead of hanging with it.
+     */
+    private String withCamera(java.util.concurrent.Callable<String> task) {
+        if (cameraStuck) {
+            return "# camera is not answering; restart the body (mode dial changed?)\n";
+        }
+        java.util.concurrent.Future<String> future = camExec.submit(task);
+        try {
+            return future.get(6, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (java.util.concurrent.TimeoutException te) {
+            cameraStuck = true;
+            future.cancel(true);
+            Log.e(TAG, "camera call timed out");
+            return "# timeout: no answer from the camera in 6 s; the session is stuck\n";
+        } catch (Throwable t) {
+            return "# " + t + "\n";
+        }
+    }
+
+    private int status(Method gks, int code) {
+        try {
+            Object ks = gks.invoke(null, Integer.valueOf(code));
+            if (ks == null) {
+                return 0;
+            }
+            return ks.getClass().getField("status").getInt(ks);
+        } catch (Throwable t) {
+            return 0;
+        }
+    }
+
+    private void stepShutter(boolean up) {
+        synchronized (lock) {
+            if (camex == null) {
+                return;
+            }
+            try {
+                camex.getClass()
+                        .getMethod(up ? "incrementShutterSpeed" : "decrementShutterSpeed")
+                        .invoke(camex);
+            } catch (Throwable t) {
+                Log.e(TAG, "shutter step failed", t);
+            }
+        }
+        updateOverlay();
+    }
+
+    private void stepApertureKey(boolean up) {
+        synchronized (lock) {
+            if (camex == null) {
+                return;
+            }
+            try {
+                camex.getClass()
+                        .getMethod(up ? "incrementAperture" : "decrementAperture")
+                        .invoke(camex);
+            } catch (Throwable t) {
+                Log.e(TAG, "aperture step failed", t);
+            }
+        }
+        updateOverlay();
+    }
+
+    private void toggleOsd() {
+        runOnUiThread(new Runnable() {
+            public void run() {
+                status.setVisibility(status.getVisibility() == View.VISIBLE
+                        ? View.GONE : View.VISIBLE);
+            }
+        });
+    }
+
+    private void recordKey(String what, int keyCode, KeyEvent event) {
+        synchronized (keyLog) {
+            if (keyLog.length() > 4000) {
+                keyLog.delete(0, keyLog.length() - 2000);
+            }
+            keyLog.append(what).append(" code=").append(keyCode)
+                    .append(" scan=").append(event.getScanCode())
+                    .append(" repeat=").append(event.getRepeatCount()).append('\n');
+        }
+    }
+
+    /**
+     * The top dial is handled by the firmware (it changes the aperture on its own), so it is
+     * deliberately not mapped here. The rear dial is not: it arrives as scan 528/529 and does
+     * nothing, so it drives the shutter through CameraEx.
+     */
+    @Override
+    public boolean onKeyDown(int keyCode, KeyEvent event) {
+        recordKey("down", keyCode, event);
+        switch (event.getScanCode()) {
+            case 528:  // DIAL2_RIGHT (rear wheel)
+            case 522:  // SHUTTLE_RIGHT, should another body use it
+                stepShutter(true);
+                return true;
+            case 529:  // DIAL2_LEFT
+            case 523:  // SHUTTLE_LEFT
+                stepShutter(false);
+                return true;
+            default:
+                break;
+        }
+        if (keyCode == KeyEvent.KEYCODE_BACK) {
+            finish();
+            return true;
+        }
+        return super.onKeyDown(keyCode, event);
+    }
+
+    @Override
+    public boolean onKeyUp(int keyCode, KeyEvent event) {
+        recordKey("up", keyCode, event);
+        return super.onKeyUp(keyCode, event);
     }
 
     private void setStatus(final String text) {
