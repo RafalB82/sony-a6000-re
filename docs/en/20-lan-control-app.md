@@ -153,8 +153,9 @@ curl http://<camera>:10000/exit
 - **The mode dial must be left alone while the app runs.** Turning it re-initialises the
   camera underneath the session: `getParameters()` then blocks forever, the HTTP endpoint
   keeps answering while every camera call hangs, and neither the process nor `/exit` can be
-  relied on to clear it — the body needs a restart. A watchdog around the camera calls is
-  the obvious fix and is not implemented yet.
+  relied on to clear it — the body needs a restart. The app now runs every camera call on a
+  worker with a six-second deadline: a frozen session is reported instead of hanging the
+  endpoint, but it still needs the restart.
 - **One app instance per body**, but this is exactly what makes several cameras cheap:
   each one gets its own DHCP address, so nothing collides and no gateway is needed.
 

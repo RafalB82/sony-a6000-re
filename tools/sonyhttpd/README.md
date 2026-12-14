@@ -68,5 +68,8 @@ the source of truth.
 - The app keeps one `DisplayManager` for its lifetime and finishes it on the way out, with
   the OSD switched back on for HDMI: exiting never leaves the camera with its OSD hidden
   from the stream or its UI invisible.
+- Every camera call runs on a worker with a six-second deadline, so a frozen session (the
+  mode dial does that) is reported instead of hanging the endpoint. The body still needs a
+  restart to recover.
 - There is **no authentication**. Run it on a network you trust, and close it with `/exit`
   when the session ends.

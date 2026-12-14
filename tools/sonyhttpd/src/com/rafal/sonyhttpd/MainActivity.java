@@ -66,6 +66,9 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private int restartTries;
     private final StringBuilder keyLog = new StringBuilder();
     private volatile String scalarState = "-";
+    private final java.util.concurrent.ExecutorService camExec =
+            java.util.concurrent.Executors.newSingleThreadExecutor();
+    private volatile boolean cameraStuck;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -446,7 +449,11 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             String body;
 
             if (path.startsWith("/params")) {
-                body = cameraParams();
+                body = withCamera(new java.util.concurrent.Callable<String>() {
+                    public String call() {
+                        return cameraParams();
+                    }
+                });
             } else if (path.startsWith("/keys")) {
                 synchronized (keyLog) {
                     body = "scalar: " + scalarState + "\n"
@@ -458,11 +465,21 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             } else if (path.startsWith("/osd")) {
                 body = setOsd(parse(query));
             } else if (path.startsWith("/zoom")) {
-                body = cameraZoom(parse(query));
+                final Map<String, String> zq = parse(query);
+                body = withCamera(new java.util.concurrent.Callable<String>() {
+                    public String call() {
+                        return cameraZoom(zq);
+                    }
+                });
             } else if (path.startsWith("/cls")) {
                 body = dumpClass(parse(query).get("name"));
             } else if (path.startsWith("/set")) {
-                body = cameraSet(parse(query));
+                final Map<String, String> sq = parse(query);
+                body = withCamera(new java.util.concurrent.Callable<String>() {
+                    public String call() {
+                        return cameraSet(sq);
+                    }
+                });
             } else if (path.startsWith("/exit")) {
                 body = "closing\n";
             } else {
@@ -771,6 +788,28 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         }, "sonykeys");
         t.setDaemon(true);
         t.start();
+    }
+
+    /**
+     * Runs a camera operation with a deadline. A blocked native call cannot be interrupted,
+     * so the task thread stays stuck; what this buys is that the HTTP side keeps answering
+     * and reports the freeze instead of hanging with it.
+     */
+    private String withCamera(java.util.concurrent.Callable<String> task) {
+        if (cameraStuck) {
+            return "# camera is not answering; restart the body (mode dial changed?)\n";
+        }
+        java.util.concurrent.Future<String> future = camExec.submit(task);
+        try {
+            return future.get(6, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (java.util.concurrent.TimeoutException te) {
+            cameraStuck = true;
+            future.cancel(true);
+            Log.e(TAG, "camera call timed out");
+            return "# timeout: no answer from the camera in 6 s; the session is stuck\n";
+        } catch (Throwable t) {
+            return "# " + t + "\n";
+        }
     }
 
     private int status(Method gks, int code) {

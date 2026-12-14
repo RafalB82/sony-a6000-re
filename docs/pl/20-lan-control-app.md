@@ -153,8 +153,9 @@ curl http://<kamera>:10000/exit
 - **Tarczy trybu nie wolno ruszać, gdy aplikacja działa.** Przekręcenie jej reinicjalizuje
   kamerę pod sesją: `getParameters()` blokuje się na zawsze, endpoint HTTP dalej odpowiada,
   a każde wywołanie kamery wisi; ani proces, ani `/exit` nie dają się na to liczyć — body
-  wymaga restartu. Oczywistą poprawką jest watchdog wokół wywołań kamery; nie jest
-  zaimplementowany.
+  wymaga restartu. Aplikacja uruchamia teraz każde wywołanie kamery w wątku z limitem
+  sześciu sekund: zamrożona sesja jest raportowana, zamiast wieszać endpoint, ale restart
+  i tak jest potrzebny.
 - **Jedna instancja aplikacji na body**, ale właśnie to czyni kilka kamer tanimi: każda
   dostaje własny adres z DHCP, więc nic się nie koliduje i żadna bramka nie jest potrzebna.
 
