@@ -40,11 +40,23 @@ Uporządkowana baza wiedzy o platformie ILCE-6000:
 | 16 | [Serwisówka](docs/pl/16-serwisowka.md) | Mapa arkuszy, kule i złącza debugowania oraz jak realnie okablowana jest migawka |
 | 17 | [Emulator i ISP](docs/pl/17-emulator-i-isp.md) | Co dodają maszyna QEMU a6000 i mapa ISP zweryfikowana na aparacie, i gdzie się kończą |
 | 18 | [CFW 3.93–4.35, WBI, film, wideo](docs/pl/18-cfw-wbi-film-wideo.md) | Co dodają seria CFW, warm-boot image, 38 looków filmowych i drugi tor emulacji, i gdzie się kończą |
+| 19 | [Sterowanie a6100 przez LAN](docs/pl/19-sony-remote-lan.md) | Darmowa bramka OpenWrt STA + NAT do AP `DIRECT-xxxx` kamery; pełna inwentaryzacja API, sterowanie ekspozycją i zoomem, sprawdzone na sprzęcie |
 | — | [Referencja E-mount](docs/pl/e_mount_re.md) | Styki, punkty sondowania, UART serwisowy i jak zrzucić magistralę obiektywu |
 | — | [Źródła](docs/pl/99-zrodla.md) | Odnośniki z oceną wiarygodności |
 
 Surowsze, dłuższe notatki robocze (z których powstały oba zestawy) leżą w
 [`docs/pl/raw/`](docs/pl/raw/).
+
+### Dlaczego w tym repo jest rozdział o a6100 (sterowanie za darmo przez LAN)
+
+Tryb „Steruj smartf." zamienia aparat w jednoosobowy punkt dostępu Wi-Fi, więc zwykłe
+hosty w LAN nie mają do niego dostępu. Istniejący router OpenWrt dołącza się do tego AP
+jako klient i zNAT-owuje go do LAN — bez karty USB, bez dodatkowego urządzenia, bez
+przekaźnika w chmurze, bez telefonu trzymanego jako most i bez zmiany adresacji LAN.
+A6100 odpowiada wtedy na starszy Camera Remote API pod `192.168.122.1:10000`: ISO,
+migawkę, przysłonę, balans bieli i zoom napędu można czytać i zmieniać w trybie
+film/manual **bez ruszania pokrętła**. To pierwsza część repozytorium zweryfikowana na
+fizycznym sprzęcie — patrz [19](docs/pl/19-sony-remote-lan.md).
 
 ## Najważniejsze ustalenia na jednym ekranie
 
@@ -63,16 +75,18 @@ Surowsze, dłuższe notatki robocze (z których powstały oba zestawy) leżą w
 | Potwierdzenie ostrości z manualnym obiektywem jest nieosiągalne: aparat uzależnia AF od komunikatu o zdolnościach (`NID_LENS_INFORMATION`) przysłanego przez obiektyw, a `av-cam` odmawia skanu kontrastowego AF, dopóki obiektyw nie zaraportuje **typu 4** albo id `0x8019`. Wymuszenie tych flag, inhibicji w widoku i wyzerowanego deskryptora w emulatorze QEMU nie odblokowało AF-S/AF-C | zweryfikowane — stringi w `libObj.so`, analiza statyczna `av-cam`, przebiegi w emulatorze — patrz [07](docs/pl/07-obiektywy.md) |
 | **A6000 startuje w QEMU** z samego oficjalnego updatera; gamma ISP, matryca kolorów, saturacja, ostrość i gainy WB zmierzone na prawdziwym egzemplarzu 3.21, plus mody RAM-only: menu, Look i RAW 6 MP | raportowane przez zewnętrznego kontrybutora, nie przez autora — patrz [17](docs/pl/17-emulator-i-isp.md) |
 | **Migawka elektroniczna działa** na zewnętrznym CFW od 3.30, skalibrowana w firmware 3.77; seria CFW doszła do 4.35, a odtwarzanie wideo („FILM-PB-1”) okazało się skutkiem zimnego startu stock 3.21 i złej mapy DMM, nie patcha — działa z poprawioną mapą | raportowane przez zewnętrznego kontrybutora, jedna kamera — patrz [18](docs/pl/18-cfw-wbi-film-wideo.md) §6/§11 |
+| **a6100 osiągalna z LAN bez nowego sprzętu** — istniejący router OpenWrt jako klient AP `DIRECT-xxxx` kamery + NAT; `actZoom` oraz ISO/migawka/przysłona zapisywalne w trybie movie/manual | zweryfikowane na fizycznym aparacie — patrz [19](docs/pl/19-sony-remote-lan.md) |
 
 ## Zawartość repozytorium
 
 ```
-docs/en/            dokumenty angielskie (01–18, 99) + e_mount_re.md
+docs/en/            dokumenty angielskie (01–19, 99) + e_mount_re.md
 docs/pl/            polskie tłumaczenia tego samego zestawu
 docs/pl/raw/        oryginalne polskie notatki robocze (materiał źródłowy)
 tools/backup.py     CLI do Backup.bin: info / list / get / known / diff
 tools/apply-dfe-names.py   skrypt Ghidry odtwarzający nazwy symboli DFE
 tools/patch_focus_confirm.py   eksperymentalny patcher libObj (AF bez obiektywu; wynik negatywny)
+tools/sony_remote.py CLI do Camera Remote API a6100: info / apis / get / set / zoom / events
 data/dfe-names.txt  83 nazwane procedury dfe.bin
 references/         lista źródeł w formie maszynowej
 ```

@@ -41,11 +41,22 @@ A structured knowledge base about the ILCE-6000 platform:
 | 16 | [Service manual](docs/en/16-service-manual.md) | Sheet map, debug balls and connectors, and how the shutter is actually wired |
 | 17 | [Emulator and ISP](docs/en/17-emulator-and-isp.md) | What the a6000 QEMU machine and the camera-verified ISP map add, and where they stop |
 | 18 | [CFW 3.93–4.35, WBI, film, video](docs/en/18-cfw-wbi-film-video.md) | What the CFW series, warm-boot image, 38 film looks and the second emulator lane add, and where they stop |
+| 19 | [a6100 remote control over LAN](docs/en/19-sony-remote-lan.md) | Zero-cost OpenWrt STA + NAT gateway to the camera's `DIRECT-xxxx` AP; full API inventory, exposure/zoom control, verified on hardware |
 | — | [E-mount electrical reference](docs/en/e_mount_re.md) | Contacts, probe points, service UART, and how to capture the lens bus |
 | — | [Sources](docs/en/99-sources.md) | References with a credibility grade per source |
 
 Polish originals (working notes, longer and messier) live in
 [`docs/pl/raw/`](docs/pl/raw/) and are the source material for both language sets.
+
+### Why there is an a6100 section here (zero-cost LAN control)
+
+Sony's "Ctrl with Smartphone" turns the camera into a one-client Wi-Fi AP, so ordinary
+LAN hosts cannot reach it at all. The existing OpenWrt router joins that AP as a client
+and NATs it to LAN — no USB adapter, no extra box, no cloud relay, no phone kept alive
+as a bridge, and no change to LAN addressing. The a6100 then answers the legacy Camera
+Remote API at `192.168.122.1:10000`: ISO, shutter, aperture, white balance and power
+zoom are readable and writable in movie/manual mode **without touching the mode dial**.
+This is the first part of the repository verified on physical hardware — see [19](docs/en/19-sony-remote-lan.md).
 
 ## Key findings in one screen
 
@@ -64,16 +75,18 @@ Polish originals (working notes, longer and messier) live in
 | Focus confirmation with a dumb manual lens is unreachable: the body gates AF on a capability message (`NID_LENS_INFORMATION`) sent by the lens, and `av-cam` refuses the contrast-AF scan unless the lens reports **type 4** or the `0x8019` id. Forcing those flags, the view inhibit and a zero-filled lens descriptor in the QEMU emulator did not unlock AF-S/AF-C | verified — strings in `libObj.so`, `av-cam` static analysis, emulator runs — see [07](docs/en/07-lens.md) |
 | **A6000 boots in QEMU** from the official updater alone; ISP gamma, colour matrix, saturation, sharpness and WB gains were measured on a real 3.21 body, with RAM-only menu, Look and 6 MP-RAW mods | reported by an external contributor, not by the author — see [17](docs/en/17-emulator-and-isp.md) |
 | The **electronic shutter works** on the external CFW since 3.30, calibrated in firmware 3.77; the CFW series is now at 4.35, and video playback — once "FILM-PB-1" — was traced to the cold boot of stock 3.21 plus a wrong DMM map, not to a patch; it plays with the corrected map | reported by an external contributor, one camera — see [18](docs/en/18-cfw-wbi-film-video.md) §6/§11 |
+| **a6100 reachable from LAN with zero new hardware** — the existing OpenWrt router joins the camera's `DIRECT-xxxx` AP as a client and NATs it to LAN; `actZoom` and ISO/shutter/aperture are writable in movie/manual mode | verified on physical hardware — see [19](docs/en/19-sony-remote-lan.md) |
 
 ## Repository contents
 
 ```
-docs/en/            English documents (01–18, 99) + e_mount_re.md
+docs/en/            English documents (01–19, 99) + e_mount_re.md
 docs/pl/            Polish translations of the same set
 docs/pl/raw/        original Polish working notes (source material)
 tools/backup.py     CLI for Backup.bin: info / list / get / known / diff
 tools/apply-dfe-names.py   Ghidra script that reproduces the DFE symbol names
 tools/patch_focus_confirm.py   experimental libObj patcher for lens-free AF (negative result)
+tools/sony_remote.py CLI for the a6100 Camera Remote API: info / apis / get / set / zoom / events
 data/dfe-names.txt  83 named procedures of dfe.bin
 references/         machine-readable source list
 ```
