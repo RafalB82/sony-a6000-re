@@ -56,6 +56,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
 
     private TextView status;
     private Thread server;
+    private ServerSocket serverSocket;
     private android.os.PowerManager.WakeLock wakeLock;
     private volatile String lastRequest = "-";
     private volatile String zoomInfo = "-";
@@ -162,7 +163,11 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         Object dm = null;
         try {
             Class<?> c = Class.forName("com.sony.scalar.hardware.avio.DisplayManager");
-            dm = c.newInstance();
+            dm = displayManager();
+            if (dm == null) {
+                dm = c.newInstance();
+                displayManager = dm;
+            }
             log.append("active=").append(java.util.Arrays.toString(
                     (String[]) c.getMethod("getActiveDevices").invoke(dm))).append('\n');
             log.append("current=").append(c.getMethod("getActiveDevice").invoke(dm)).append('\n');
@@ -206,6 +211,43 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             log.append("disp FAILED: ").append(t).append('\n');
         }
         return log.toString();
+    }
+
+    /** The single DisplayManager instance: one per app, finished on the way out. */
+    private Object displayManager() {
+        if (displayManager == null) {
+            try {
+                Class<?> c = Class.forName("com.sony.scalar.hardware.avio.DisplayManager");
+                displayManager = c.newInstance();
+            } catch (Throwable t) {
+                Log.e(TAG, "DisplayManager could not be created", t);
+            }
+        }
+        return displayManager;
+    }
+
+    /**
+     * Puts the display back the way the camera expects it: OSD on for HDMI, graphics on,
+     * then finish(). Called when the app is leaving, so an exit never leaves the camera
+     * with its OSD hidden from HDMI or its UI invisible.
+     */
+    private void shutdownDisplay() {
+        if (displayManager == null) {
+            return;
+        }
+        try {
+            Class<?> c = Class.forName("com.sony.scalar.hardware.avio.DisplayManager");
+            if (graphicsOff) {
+                c.getMethod("controlGraphicsOutputAll", boolean.class).invoke(displayManager, true);
+                graphicsOff = false;
+            }
+            c.getMethod("setOSDOutput", String.class, String.class)
+                    .invoke(displayManager, "DEVICE_ID_HDMI", "OSD_OUTPUT_ON");
+            c.getMethod("finish").invoke(displayManager);
+        } catch (Throwable t) {
+            Log.e(TAG, "display shutdown failed", t);
+        }
+        displayManager = null;
     }
 
     /** Turns the graphics plane back on: leaving it off hides every UI, including the camera's own. */
@@ -359,6 +401,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 ServerSocket ss = null;
                 try {
                     ss = new ServerSocket(PORT);
+                    serverSocket = ss;
                     while (true) {
                         Socket s = ss.accept();
                         handle(s);
@@ -703,9 +746,16 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     protected void onDestroy() {
         super.onDestroy();
         handler.removeCallbacks(restartPreview);
-        if (graphicsOff) {
-            restoreGraphics.run();
+        // Accept() blocks; interrupting the thread does not release the socket, so the
+        // server survived every /exit until it was closed here.
+        if (serverSocket != null) {
+            try {
+                serverSocket.close();
+            } catch (Throwable ignored) {
+            }
+            serverSocket = null;
         }
+        shutdownDisplay();
         if (server != null) {
             server.interrupt();
         }

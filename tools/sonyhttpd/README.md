@@ -43,7 +43,7 @@ front"* without starting a process.
 | `/disp?out=panel\|hdmi\|finder` | route the display output |
 | `/disp?g=0\|1[&ms=N]` | the graphics plane, global — hides every UI including the camera's; restores itself after `ms` |
 | `/cls?name=com.sony.scalar.hardware.CameraEx` | reflection dump of a Sony class |
-| `/exit` | close the app |
+| `/exit` | close the app: the camera, the display and the listening socket are released |
 
 ## Notes
 
@@ -51,5 +51,8 @@ front"* without starting a process.
   while the session lives, so `scene-mode` would otherwise fall back to P after every
   request.
 - The first `startPreview` is refused on this body and is retried every 250 ms.
+- The app keeps one `DisplayManager` for its lifetime and finishes it on the way out, with
+  the OSD switched back on for HDMI: exiting never leaves the camera with its OSD hidden
+  from the stream or its UI invisible.
 - There is **no authentication**. Run it on a network you trust, and close it with `/exit`
   when the session ends.
