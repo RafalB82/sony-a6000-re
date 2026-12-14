@@ -96,7 +96,9 @@ curl http://<kamera>:10000/exit
 | `am start` mówi *„Activity not started…"* i proces nie wstaje | `adb install -r` zostawił stary task | najpierw `adb uninstall`, potem instalacja |
 | AP-y 2,4 GHz routera znikają wszystkim klientom | STA routera wciąż próbuje dosięgnąć AP wyłączonej kamery i radio staje | wyłącz ten STA (albo interfejs `cam`), potem `wifi reload` |
 | `MENU` nic nie robi | na tym body klawisz przychodzi jako kod Sony `ScalarInput` (514), nie jako `KeyEvent` Androida | wyjście po HTTP |
-| pasek aplikacji trafia do streamu HDMI | HDMI lustrzy LCD, więc tytuł okna i nakładka są częścią obrazu | `FEATURE_NO_TITLE` + `FLAG_FULLSCREEN` w aplikacji, potem `/osd?v=0` |
+| pasek aplikacji trafia do streamu HDMI | HDMI lustrzy panel, więc tytuł okna i nakładka są częścią obrazu | `FEATURE_NO_TITLE` + `FLAG_FULLSCREEN` w aplikacji, potem `/osd?v=0` |
+| nakładka nadal jest w HDMI po tym wszystkim | widoki aplikacji są lustrzone na oba wyjścia. `DisplayManager.controlGraphicsOutputAll(false)` ich nie rusza, a instalacja przez PMCA-RE zamiast `adb` niczego nie zmienia | tylko `/osd?v=0`; patrz §6 |
+| `pmca-console info` pokazuje inny model | body może mieć patchowaną nazwę modelu | wierz sprzętowi, nie stringowi |
 
 ## 6. Ograniczenia
 
@@ -107,9 +109,15 @@ curl http://<kamera>:10000/exit
 - **Start/stop nagrania nie zostało zaimplementowane.** `CameraEx` udostępnia
   `burstableTakePicture`, `cancelTakePicture`, nagrywanie interwałowe i inne przez
   interfejsy listenerów — to oczywisty następny krok, nie zmierzony wynik.
-- **HDMI lustrzy LCD.** Wszystko, co rysuje aplikacja, trafia do streamu, więc pasek
-  statusu trzeba wyłączyć przez `/osd?v=0`, żeby obraz był czysty; nie da się go pokazać
-  na kamerze i jednocześnie ukryć w HDMI.
+- **HDMI lustrzy panel i aplikacja nie rozdzieli obu.** Wszystko, co rysuje aplikacja,
+  trafia do streamu, więc pasek statusu trzeba wyłączyć przez `/osd?v=0`.
+
+  Zmierzone, żeby nie próbować tego ponownie: `DisplayManager.controlGraphicsOutputAll(false)`
+  — wywołanie, którego używa własna aplikacja Sony — nie rusza widoków aplikacji (zostają
+  na obu wyjściach), a instalacja przez PMCA-RE zamiast `adb` i uruchomienie z listy
+  aplikacji Sony też nic nie zmieniają. OSD SRC nie trafia na HDMI, bo jest rysowane
+  własnym torem wyświetlania kamery (`avio`) — tym samym, który stoi za *HDMI Info.
+  Display* — a nie widokami Androida.
 - **Jedna instancja aplikacji na body**, ale właśnie to czyni kilka kamer tanimi: każda
   dostaje własny adres z DHCP, więc nic się nie koliduje i żadna bramka nie jest potrzebna.
 
