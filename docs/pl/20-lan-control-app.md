@@ -40,10 +40,38 @@ Aplikacja otwiera kamerę, rysuje podgląd, pokazuje OSD i odpowiada po HTTP na
 | Migawka | `1/125` trzyma się w M (aplikuje się chwilę po wywołaniu) |
 | Przysłona | `f/5.6` osiągnięta krokami `incrementAperture`/`decrementAperture` |
 | Zoom | `startZoom(0, speed)` do tele, `startZoom(1, speed)` do szerokiego, `stopZoom()` kończy; `ZoomInfo` podaje pozycję |
-| Czyste HDMI | brak paska tytułu, `FLAG_FULLSCREEN`, `/osd?v=0` |
+| Czyste HDMI | OSD zostaje na panelu: `setOSDOutput("DEVICE_ID_HDMI", "OSD_OUTPUT_OFF")` (§3) |
 | Wyjście | `GET /exit` |
 
-## 3. Sześć rzeczy, na których to body stoi [HW]
+## 3. HDMI: OSD na panelu, czysty stream
+
+Własna aplikacja Sony trzyma OSD poza wyjściem HDMI i nie jest to cecha jej okna: OSD jest
+**osobnym wyjściem per urządzenie** w torze wyświetlania kamery i da się je przełączać
+osobno. Mechanizm jest w zdekompilowanym `com.sony.imaging.app.srctrl`, klasa
+`HDMIInfoWrapper`, a API potwierdziliśmy refleksją na działającej kamerze:
+
+```java
+mDisplayManager.setOSDOutput("DEVICE_ID_HDMI", "OSD_OUTPUT_OFF");
+mDisplayManager.switchDisplayOutputTo("DEVICE_ID_PANEL");
+```
+
+```
+setOSDOutput(String device, String mode)   OSD_OUTPUT_ON | OSD_OUTPUT_OFF
+switchDisplayOutputTo(String device)       DEVICE_ID_PANEL | DEVICE_ID_HDMI | DEVICE_ID_FINDER
+```
+
+Zmierzone [HW]: `GET /disp?osd=hdmi:off` zostawia pasek statusu na ekranie kamery, a wyjście
+HDMI niesie sam obraz; `osd=hdmi:on` przywraca pasek na oba. Widok Androida jest lustrzony
+na każde wyjście — warstwa OSD nie.
+
+Czego **nie** da się tym zrobić, zmierzone, żeby nie próbować ponownie:
+
+- `controlGraphicsOutputAll(false)` jest globalne: chowa całe UI, łącznie z własnym UI
+  kamery, a widoków aplikacji nie rusza.
+- Instalacja przez PMCA-RE zamiast `adb` i uruchomienie z listy aplikacji Sony nic nie
+  zmieniają.
+
+## 4. Sześć rzeczy, na których to body stoi [HW]
 1. **`SurfaceHolder.setType(SURFACE_TYPE_PUSH_BUFFERS)`** przed dodaniem callbacku.
    Bez tego podgląd nigdy nie startuje.
 2. **Pierwsze `startPreview()` jest odrzucane** — `RuntimeException: startPreview failed`
@@ -65,7 +93,7 @@ Aplikacja otwiera kamerę, rysuje podgląd, pokazuje OSD i odpowiada po HTTP na
    `manual-exposure` wraca do `program-auto` w chwili zamknięcia kamery. Serwer, który
    otwiera kamerę na każde żądanie, nigdy nie utrzyma M; ten trzyma ją otwartą.
 
-## 4. Procedura
+## 5. Procedura
 
 ```bash
 cd tools/sonyhttpd && ./build.sh                     # aapt, javac, d8, zipalign, apksigner (v1)
@@ -87,7 +115,7 @@ curl "http://<kamera>:10000/osd?v=0"        # czysty obraz na LCD i w HDMI
 curl http://<kamera>:10000/exit
 ```
 
-## 5. Pułapki i jak wyglądają [HW]
+## 6. Pułapki i jak wyglądają [HW]
 
 | Objaw | Przyczyna | Naprawa |
 |---|---|---|
@@ -100,7 +128,7 @@ curl http://<kamera>:10000/exit
 | nakładka nadal jest w HDMI po tym wszystkim | widoki aplikacji są lustrzone na oba wyjścia. `DisplayManager.controlGraphicsOutputAll(false)` ich nie rusza, a instalacja przez PMCA-RE zamiast `adb` niczego nie zmienia | tylko `/osd?v=0`; patrz §6 |
 | `pmca-console info` pokazuje inny model | body może mieć patchowaną nazwę modelu | wierz sprzętowi, nie stringowi |
 
-## 6. Ograniczenia
+## 7. Ograniczenia
 
 - **Brak uwierzytelniania.** Endpoint odpowiada każdemu w LAN-ie. Zamykaj go `/exit` i
   trzymaj kamerę w sieci, której ufasz.
@@ -109,19 +137,13 @@ curl http://<kamera>:10000/exit
 - **Start/stop nagrania nie zostało zaimplementowane.** `CameraEx` udostępnia
   `burstableTakePicture`, `cancelTakePicture`, nagrywanie interwałowe i inne przez
   interfejsy listenerów — to oczywisty następny krok, nie zmierzony wynik.
-- **HDMI lustrzy panel i aplikacja nie rozdzieli obu.** Wszystko, co rysuje aplikacja,
-  trafia do streamu, więc pasek statusu trzeba wyłączyć przez `/osd?v=0`.
-
-  Zmierzone, żeby nie próbować tego ponownie: `DisplayManager.controlGraphicsOutputAll(false)`
-  — wywołanie, którego używa własna aplikacja Sony — nie rusza widoków aplikacji (zostają
-  na obu wyjściach), a instalacja przez PMCA-RE zamiast `adb` i uruchomienie z listy
-  aplikacji Sony też nic nie zmieniają. OSD SRC nie trafia na HDMI, bo jest rysowane
-  własnym torem wyświetlania kamery (`avio`) — tym samym, który stoi za *HDMI Info.
-  Display* — a nie widokami Androida.
+- **HDMI lustrzy panel, ale warstwę OSD da się od niego oddzielić** (§3). Pasek statusu
+  to warstwa OSD i można ją wysłać tylko na panel; obraz jest lustrzony. `/osd?v=0`
+  zostaje jako młotek, który usuwa pasek z obu.
 - **Jedna instancja aplikacji na body**, ale właśnie to czyni kilka kamer tanimi: każda
   dostaje własny adres z DHCP, więc nic się nie koliduje i żadna bramka nie jest potrzebna.
 
-## 7. Źródła
+## 8. Źródła
 
 - `ma1co/Sony-PMCA-RE` — kanał instalacji, `updatershell`, `serviceshell`. [DOC]
 - `ma1co/OpenMemories-Tweak` — root shell i ukryty ekran ustawień Wi-Fi. [DOC]

@@ -59,6 +59,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private android.os.PowerManager.WakeLock wakeLock;
     private volatile String lastRequest = "-";
     private volatile String zoomInfo = "-";
+    private Object displayManager;
+    private volatile boolean graphicsOff;
     private int restartTries;
 
     @Override
@@ -149,6 +151,79 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         });
         return "osd " + (show ? "on" : "off") + "\n";
     }
+
+    /**
+     * The camera's own display pipeline, the one Sony's app uses: separate video and
+     * graphics planes, three output devices. /disp?g=0|1 switches the graphics plane,
+     * /disp?out=panel|hdmi|finder routes the output.
+     */
+    private String displayCtl(Map<String, String> q) {
+        StringBuilder log = new StringBuilder();
+        Object dm = null;
+        try {
+            Class<?> c = Class.forName("com.sony.scalar.hardware.avio.DisplayManager");
+            dm = c.newInstance();
+            log.append("active=").append(java.util.Arrays.toString(
+                    (String[]) c.getMethod("getActiveDevices").invoke(dm))).append('\n');
+            log.append("current=").append(c.getMethod("getActiveDevice").invoke(dm)).append('\n');
+
+            if (q.containsKey("osd")) {
+                // SRC's mechanism: the OSD is a per-device output, not a global plane.
+                String v = q.get("osd");
+                int colon = v.indexOf(':');
+                String devPart = colon > 0 ? v.substring(0, colon) : v;
+                String modePart = colon > 0 ? v.substring(colon + 1) : "off";
+                String dev = devPart.equalsIgnoreCase("hdmi") ? "DEVICE_ID_HDMI"
+                        : devPart.equalsIgnoreCase("panel") ? "DEVICE_ID_PANEL"
+                        : devPart.equalsIgnoreCase("finder") ? "DEVICE_ID_FINDER" : devPart;
+                String mode = modePart.equalsIgnoreCase("on") ? "OSD_OUTPUT_ON" : "OSD_OUTPUT_OFF";
+                c.getMethod("setOSDOutput", String.class, String.class).invoke(dm, dev, mode);
+                log.append("osd ").append(dev).append(" -> ").append(mode).append('\n');
+            }
+            if (q.containsKey("g")) {
+                boolean on = q.get("g").equals("1") || q.get("g").equalsIgnoreCase("on");
+                c.getMethod("controlGraphicsOutputAll", boolean.class).invoke(dm, on);
+                graphicsOff = !on;
+                log.append("graphics ").append(on ? "on" : "off").append('\n');
+                if (!on) {
+                    int ms = q.containsKey("ms") ? Integer.parseInt(q.get("ms")) : 5000;
+                    handler.removeCallbacks(restoreGraphics);
+                    handler.postDelayed(restoreGraphics, ms);
+                    log.append("will restore graphics in ").append(ms).append(" ms\n");
+                }
+            }
+            if (q.containsKey("out")) {
+                String o = q.get("out");
+                String dev = o.equalsIgnoreCase("panel") ? "DEVICE_ID_PANEL"
+                        : o.equalsIgnoreCase("hdmi") ? "DEVICE_ID_HDMI"
+                        : o.equalsIgnoreCase("finder") ? "DEVICE_ID_FINDER" : o;
+                c.getMethod("switchDisplayOutputTo", String.class).invoke(dm, dev);
+                log.append("output -> ").append(dev).append('\n');
+            }
+            log.append("active after=").append(java.util.Arrays.toString(
+                    (String[]) c.getMethod("getActiveDevices").invoke(dm))).append('\n');
+        } catch (Throwable t) {
+            log.append("disp FAILED: ").append(t).append('\n');
+        }
+        return log.toString();
+    }
+
+    /** Turns the graphics plane back on: leaving it off hides every UI, including the camera's own. */
+    private final Runnable restoreGraphics = new Runnable() {
+        public void run() {
+            try {
+                Class<?> c = Class.forName("com.sony.scalar.hardware.avio.DisplayManager");
+                if (displayManager == null) {
+                    displayManager = c.newInstance();
+                }
+                c.getMethod("controlGraphicsOutputAll", boolean.class).invoke(displayManager, true);
+                graphicsOff = false;
+                Log.i(TAG, "graphics restored");
+            } catch (Throwable t) {
+                Log.e(TAG, "graphics restore failed", t);
+            }
+        }
+    };
 
     private String cameraZoom(Map<String, String> q) {
         synchronized (lock) {
@@ -325,6 +400,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
 
             if (path.startsWith("/params")) {
                 body = cameraParams();
+            } else if (path.startsWith("/disp")) {
+                body = displayCtl(parse(query));
             } else if (path.startsWith("/osd")) {
                 body = setOsd(parse(query));
             } else if (path.startsWith("/zoom")) {
@@ -615,9 +692,20 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     }
 
     @Override
+    protected void onPause() {
+        super.onPause();
+        if (graphicsOff) {
+            restoreGraphics.run();
+        }
+    }
+
+    @Override
     protected void onDestroy() {
         super.onDestroy();
         handler.removeCallbacks(restartPreview);
+        if (graphicsOff) {
+            restoreGraphics.run();
+        }
         if (server != null) {
             server.interrupt();
         }

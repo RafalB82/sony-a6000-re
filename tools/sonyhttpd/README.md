@@ -39,6 +39,9 @@ front"* without starting a process.
 | `/set?scene-mode=manual-exposure&shutter=1/125&iso=400&aperture=5.6` | write, then read back |
 | `/zoom?dir=in&speed=4&ms=400` | drive the zoom: `in` / `out`, `speed` 1–8, `ms` how long |
 | `/osd?v=0` / `?v=1` | hide or show the status bar — HDMI mirrors the LCD, so the bar is in the stream |
+| `/disp?osd=hdmi:off` / `?osd=hdmi:on` | keep the OSD on the panel and out of the HDMI output, like Sony's own app |
+| `/disp?out=panel\|hdmi\|finder` | route the display output |
+| `/disp?g=0\|1[&ms=N]` | the graphics plane, global — hides every UI including the camera's; restores itself after `ms` |
 | `/cls?name=com.sony.scalar.hardware.CameraEx` | reflection dump of a Sony class |
 | `/exit` | close the app |
 

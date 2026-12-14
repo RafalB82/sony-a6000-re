@@ -40,10 +40,38 @@ The app opens the camera, renders its live view, shows an OSD and answers HTTP o
 | Shutter | `1/125` holds in M (applied a moment after the call) |
 | Aperture | `f/5.6` reached by stepping `incrementAperture`/`decrementAperture` |
 | Zoom | `startZoom(0, speed)` in, `startZoom(1, speed)` out, `stopZoom()` to end; `ZoomInfo` reports the position |
-| Clean HDMI output | no title bar, `FLAG_FULLSCREEN`, `/osd?v=0` |
+| Clean HDMI output | OSD stays on the panel: `setOSDOutput("DEVICE_ID_HDMI", "OSD_OUTPUT_OFF")` (§3) |
 | Exit | `GET /exit` |
 
-## 3. The five things this body insists on [HW]
+## 3. HDMI: OSD on the panel, clean stream
+
+Sony's own app keeps its OSD out of the HDMI output, and this is not a property of its
+window: the OSD is a **per-device output** in the camera's display pipeline and can be
+switched per device. The mechanism is in the decompiled `com.sony.imaging.app.srctrl`,
+class `HDMIInfoWrapper`, and the API was confirmed by reflection on the running camera:
+
+```java
+mDisplayManager.setOSDOutput("DEVICE_ID_HDMI", "OSD_OUTPUT_OFF");
+mDisplayManager.switchDisplayOutputTo("DEVICE_ID_PANEL");
+```
+
+```
+setOSDOutput(String device, String mode)   OSD_OUTPUT_ON | OSD_OUTPUT_OFF
+switchDisplayOutputTo(String device)       DEVICE_ID_PANEL | DEVICE_ID_HDMI | DEVICE_ID_FINDER
+```
+
+Measured [HW]: `GET /disp?osd=hdmi:off` leaves the status bar on the camera's LCD while the
+HDMI output carries only the image; `osd=hdmi:on` brings the bar back to both. An Android
+view is mirrored to every output — the OSD layer is not.
+
+What does **not** work, measured, so that it is not tried again:
+
+- `controlGraphicsOutputAll(false)` is global: it hides every UI, the camera's own
+  included, and leaves the app's views alone.
+- Installing through PMCA-RE instead of `adb`, and launching from Sony's Application
+  List, change nothing.
+
+## 4. The five things this body insists on [HW]
 
 1. **`SurfaceHolder.setType(SURFACE_TYPE_PUSH_BUFFERS)`** before adding the callback.
    Without it the preview never starts.
@@ -65,7 +93,7 @@ The app opens the camera, renders its live view, shows an OSD and answers HTTP o
    `manual-exposure`, it reverts to `program-auto` the moment the camera is closed. A
    server that opens the camera per request can never hold M; this one holds it.
 
-## 4. Procedure
+## 5. Procedure
 
 ```bash
 cd tools/sonyhttpd && ./build.sh                     # aapt, javac, d8, zipalign, apksigner (v1)
@@ -87,7 +115,7 @@ curl "http://<camera>:10000/osd?v=0"        # clean picture on the LCD and in HD
 curl http://<camera>:10000/exit
 ```
 
-## 5. Pitfalls, and how they look [HW]
+## 6. Pitfalls, and how they look [HW]
 
 | Symptom | Cause | Fix |
 |---|---|---|
@@ -97,10 +125,10 @@ curl http://<camera>:10000/exit
 | the router's 2.4 GHz APs disappear from every client | the router's STA is still trying to reach a camera AP that is switched off, and the radio wedges | disable that STA (or the `cam` interface), then `wifi reload` |
 | `MENU` does nothing | on this body the key arrives as a Sony `ScalarInput` code (514), not as an Android `KeyEvent` | exit over HTTP |
 | the app's bar shows up in the HDMI stream | HDMI mirrors the panel, so the window title and the overlay are part of the picture | `FEATURE_NO_TITLE` + `FLAG_FULLSCREEN` in the app, then `/osd?v=0` |
-| the overlay is still in HDMI after all of that | an app's views are mirrored to both outputs. `DisplayManager.controlGraphicsOutputAll(false)` does not touch them, and installing through PMCA-RE instead of `adb` changes nothing | only `/osd?v=0`; see §6 |
+| the overlay is still in HDMI | an app's views are mirrored to both outputs | `setOSDOutput("DEVICE_ID_HDMI", "OSD_OUTPUT_OFF")` (§3); `/osd?v=0` removes the bar everywhere if the OSD layer is not what you see |
 | `pmca-console info` reports a different model | the body may carry a model-name patch | trust the hardware, not the string |
 
-## 6. Limits
+## 7. Limits
 
 - **No authentication.** The endpoint answers anyone on the LAN. Close it with `/exit`,
   and keep the camera on a network you trust.
@@ -109,19 +137,13 @@ curl http://<camera>:10000/exit
 - **Recording start/stop was not implemented.** `CameraEx` exposes
   `burstableTakePicture`, `cancelTakePicture`, interval recording and more through its
   listener interfaces; that is the obvious next step, not a measured result.
-- **HDMI mirrors the panel, and an app cannot split the two.** Everything the app draws
-  lands in the stream, so the status bar has to be switched off with `/osd?v=0`.
-
-  Measured, so that it is not tried again: `DisplayManager.controlGraphicsOutputAll(false)`
-  — the call Sony's own app uses — leaves the app's views untouched (they stay on both
-  outputs), and installing through PMCA-RE instead of `adb`, then launching from Sony's
-  Application List, changes nothing either. SRC's OSD stays off HDMI because it is drawn
-  through the camera's own display pipeline (`avio`), the one behind *HDMI Info. Display*,
-  not through Android views.
+- **HDMI mirrors the panel, but the OSD layer can be split from it** (§3). The status bar
+  is the OSD layer and can be sent to the panel only; the picture is mirrored. `/osd?v=0`
+  remains the blunt instrument that removes the bar from both.
 - **One app instance per body**, but this is exactly what makes several cameras cheap:
   each one gets its own DHCP address, so nothing collides and no gateway is needed.
 
-## 7. Sources
+## 8. Sources
 
 - `ma1co/Sony-PMCA-RE` — install channel, `updatershell`, `serviceshell`. [DOC]
 - `ma1co/OpenMemories-Tweak` — root shell and the hidden Wi-Fi settings screen. [DOC]
