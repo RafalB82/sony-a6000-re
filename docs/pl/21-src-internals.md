@@ -87,14 +87,33 @@ kandydat — jest globalne i widoków Androida nie rusza; pomiar w
 | klawisze: S1/S2, AF, samowyzwalacz, interwał | nie — niepotrzebne do streamu |
 | własne menu kamery i tryby scen | nie — to UI aparatu, nie pilot |
 
-## 6. Gdzie te aplikacje nie mogą się spotkać
+## 6. OSD
+
+Nakładka na ekranie to trzy strefy, składane z `res/layout/shooting_parts_sid_*` i 133
+klas widgetów w `base/shooting/widget`:
+
+| Strefa | Widgety |
+|---|---|
+| stopka | `AFIndicator`, `ShutterSpeedView`, `ApertureView`, `ExposureAndMeteredManualView`, `ISOSensitivityView`, `AELView`, `NDFilterFeedbackIcon` |
+| pasek informacyjny | `MediaInformationView`, `StillImageAspectratioIcon`, `StillImageSizeIcon`, `StillImageQualityIcon`, `MovieFramerateIcon`, `MovieBitrateIcon`, `MovieFormatIcon` |
+| nakładka | `GridLine`, `MeteringModeCircleView`, `MovieRecStateIcon`, `MovieRecTimeIcon`, `DigitalLevelView`, `ZoomBar`, `RemoteControlIcon`, … |
+
+`RemoteControlIcon` to ten znaczek „aparat z pilotem", który pojawia się na czas sesji —
+ikona, przez którą aplikacja wyglądała, jakby jej w ogóle nie było na ekranie.
+
+Co rysuje to repozytorium: jedną linię stopki — ISO, migawkę, przysłonę, kompensację
+ekspozycji, literę trybu i pozycję zoomu — wszystko z parametrów, które da się odczytać.
+Widgety mediów, jakości, formatu filmu, siatki i poziomicy nie są odtworzone: karmi je API
+mediów i sprzętu Sony, nie `Camera.Parameters`.
+
+## 7. Gdzie te aplikacje nie mogą się spotkać
 
 Aplikacja trzymająca `CameraEx` zabiera kamerę firmware'owemu UI: ekran czernieje,
 przyciski przestają działać, a PLAY potrafi zrestartować body. Aplikacja Sony tego nie
 unika — ona **jest** UI, więc nie ma kamerze czego zabierać. Zmierzone, szczegóły w
 [20 §6](20-lan-control-app.md).
 
-## 7. Źródła
+## 8. Źródła
 
 - `com.sony.imaging.app.srctrl` 4.31, dekompilacja jadx 1.5.1 (APK wyciągnięte po ADB). [HW]
 - `AppRoot.USER_KEYCODE`, `AppRoot.KeyDispatchForSyskaku/ForQEMU`, `OperationRequester`,

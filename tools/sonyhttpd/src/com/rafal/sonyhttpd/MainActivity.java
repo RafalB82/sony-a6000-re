@@ -657,12 +657,18 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                     String deno = p.get("shutter-speed-deno");
                     String apr = p.get("aperture");
                     String mode = p.get("scene-mode");
+                    // Sony's footer line: shutter, aperture, ISO — plus EV and the mode.
                     sb.append("ISO ").append("0".equals(iso) ? "AUTO" : iso);
                     sb.append("   ").append(nume).append('/').append(deno);
                     if (apr != null && apr.length() > 0) {
                         sb.append("   f/").append(Double.parseDouble(apr) / 100.0);
                     }
-                    sb.append("   ").append(mode);
+                    String ev = p.get("exposure-compensation");
+                    if (ev != null && ev.length() > 0) {
+                        sb.append("   EV ").append(Integer.parseInt(ev) > 0 ? "+" : "")
+                                .append(ev);
+                    }
+                    sb.append("   ").append(shortMode(mode));
                     sb.append("   ").append(zoomInfo);
                 } catch (Throwable t) {
                     sb.append("params failed: ").append(t);
@@ -674,6 +680,26 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 status.setText(sb.toString());
             }
         });
+    }
+
+    /** M in one letter, the way the camera's own OSD writes it. */
+    private String shortMode(String mode) {
+        if (mode == null) {
+            return "?";
+        }
+        if (mode.startsWith("manual")) {
+            return "M";
+        }
+        if (mode.startsWith("shutter")) {
+            return "S";
+        }
+        if (mode.startsWith("aperture")) {
+            return "A";
+        }
+        if (mode.startsWith("program")) {
+            return "P";
+        }
+        return mode;
     }
 
     private void setStatus(final String text) {

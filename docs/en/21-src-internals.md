@@ -88,14 +88,33 @@ candidate — is global and leaves Android views alone; the measurement is in
 | keys: S1/S2, AF, self-timer, interval | no — not needed for streaming |
 | the camera's own menus and scene modes | no — that is a camera UI, not a remote |
 
-## 6. Where the two apps cannot meet
+## 6. The OSD
+
+The on-screen overlay is three zones, assembled from `res/layout/shooting_parts_sid_*`
+and 133 widget classes in `base/shooting/widget`:
+
+| Zone | Widgets |
+|---|---|
+| footer | `AFIndicator`, `ShutterSpeedView`, `ApertureView`, `ExposureAndMeteredManualView`, `ISOSensitivityView`, `AELView`, `NDFilterFeedbackIcon` |
+| info bar | `MediaInformationView`, `StillImageAspectratioIcon`, `StillImageSizeIcon`, `StillImageQualityIcon`, `MovieFramerateIcon`, `MovieBitrateIcon`, `MovieFormatIcon` |
+| overlay | `GridLine`, `MeteringModeCircleView`, `MovieRecStateIcon`, `MovieRecTimeIcon`, `DigitalLevelView`, `ZoomBar`, `RemoteControlIcon`, … |
+
+`RemoteControlIcon` is the "camera with a remote" mark that appears while a remote session
+runs — the icon that made the app look like it was not on screen at all.
+
+What this repository draws: one footer line — ISO, shutter, aperture, exposure
+compensation, the mode letter and the zoom position — all of it from parameters that are
+readable. The media, quality, movie-format, grid and level widgets are not reproduced: they
+are fed by Sony's media and equipment callbacks, not by `Camera.Parameters`.
+
+## 7. Where the two apps cannot meet
 
 An app that holds `CameraEx` takes the camera away from the firmware UI: the screen goes
 black, the buttons stop and PLAY can restart the body. Sony's app does not avoid this — it
 *is* the UI, so there is nothing to take the camera from. Measured, with the details in
 [20 §6](20-lan-control-app.md).
 
-## 7. Sources
+## 8. Sources
 
 - `com.sony.imaging.app.srctrl` 4.31, decompiled with jadx 1.5.1 (APK pulled over ADB). [HW]
 - `AppRoot.USER_KEYCODE`, `AppRoot.KeyDispatchForSaku/ForQEMU`, `OperationRequester`,
