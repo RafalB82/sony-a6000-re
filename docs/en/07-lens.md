@@ -86,6 +86,47 @@ It talks over `libosal_uipc.so` + `libtestcmd.so`, so it is usable from a root s
 
 `/usr/scenario/CAMERA_SCN_SET_ZOOM_DRV.so` provides a second entry point to zoom.
 
+### 2.1 What it does not do in normal operation (2026-12-14) [HW]
+
+Reachable from the OpenMemories-Tweak root shell, `adjstctl` teaches first that **its exit
+status means nothing**: every invocation returns `rc=0` and the same silent header
+(`mode 0x08 res 0x01 step 0x01 datasz 0x00`), whether or not the receiving side does
+anything. Measured on an A6000 in normal operation — movie and still, 16-50 mm PZ kit lens
+mounted, camera awake:
+
+| Call | Result |
+|---|---|
+| `--abid` | 1065 entries in 89 blocks; `0x0404` = camera/lens service (OSAL `0x000301d7`), `0x0420` = scenarios |
+| `C_LM_LENS_TYPE` (`0x0404 0x00a7`) | `0x04` with the kit lens mounted |
+| `S_LENS_END` (`0x0019`), then `S_LENS_INI` (`0x0018`) | type stays `0x04` — the lens subsystem is neither shut down nor re-initialised |
+| `S_ZOOM_MOVIEREC` (`0x0077`) with `1:1`, `1:0x64`, `1:0xff`, `2:0x0101`, `4:0x00000001` | barrel never moved |
+| `S_LC_GET_ALENS_INFO` (`0x00ca`), `S_LC_GET_ALENS_PINT_ADJ` (`0x00cb`) | `ff ff ff ff …` with the lens mounted and awake |
+| Block `0x0420`, any code, any payload | always `Usage:` — scenarios are listed by `--abid` but cannot be invoked |
+| `S_IRIS_CLOSE_STDG` (`0x0080`) | the screen dimmed, but that was the **display power save**, not the iris; the reported aperture stayed at f/3.5 |
+
+The `0x00 → 0x04` jump in `C_LM_LENS_TYPE` that first looked like a working `S_LENS_INI`
+was the body's own mount initialisation after the lens was swapped in. Nothing in the
+table above was caused by a command from the shell.
+
+Why it cannot be driven this way:
+
+- **No feedback channel.** Neither the CLI nor the service exposes a getter for iris or
+  zoom position, so nothing can be confirmed from the shell.
+- **The payload layouts live in the service, not in the tool.** `adjstctl` forwards
+  `[size]:[data]` through `libtestcmd.so` → `libosal_uipc.so` and knows nothing about the
+  structures, which is why every guessed shape is accepted and ignored.
+- **Scenarios are a separate mechanism.** `libtestcmd_scn.so` would
+  `dlopen("/usr/scenario/<name>.so")` and call `scenario_run`, but this CLI never reaches
+  that path.
+
+The libraries are ARM EABI5, stripped, GCC Sony CE Linux 4.5.1: `libtestcmd.so` (dispatch,
+argument parsing, `--ifile` / `--ibfile` / `--obfile`), `libtestcmd_scn.so` (scenario
+loader), `libosal_uipc.so` (transport).
+
+Conclusion: outside an adjustment/service session `adjstctl` is not a control path for
+zoom or aperture. Getting there from a root shell would start with a UIPC capture of what
+the camera UI sends — not with more command guessing.
+
 ## 3. The E-mount wire protocol (from logic-analyser dumps)
 
 Source: `github.com/Entropy512/sigrok-dumps`, `lens_mounts/sony_emount/README`.

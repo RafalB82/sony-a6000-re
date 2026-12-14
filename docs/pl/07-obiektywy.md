@@ -87,6 +87,47 @@ wyglądają operacyjnie.
 
 `/usr/scenario/CAMERA_SCN_SET_ZOOM_DRV.so` daje drugie wejście do zoomu.
 
+### 2.1 Czego nie robi w normalnej pracy (14.12.2026) [HW]
+
+Osiągalne z root shella OpenMemories-Tweaka `adjstctl` uczy najpierw, że **jego kod
+wyjścia nic nie znaczy**: każde wywołanie zwraca `rc=0` i ten sam cichy nagłówek
+(`mode 0x08 res 0x01 step 0x01 datasz 0x00`), niezależnie od tego, czy odbiorca cokolwiek
+zrobi. Zmierzone na A6000 w normalnej pracy — tryb film i zdjęciowy, założony kit
+16-50 mm PZ, kamera obudzona:
+
+| Wywołanie | Wynik |
+|---|---|
+| `--abid` | 1065 pozycji w 89 blokach; `0x0404` = serwis kamery/obiektywu (OSAL `0x000301d7`), `0x0420` = scenariusze |
+| `C_LM_LENS_TYPE` (`0x0404 0x00a7`) | `0x04` przy założonym kicie |
+| `S_LENS_END` (`0x0019`), potem `S_LENS_INI` (`0x0018`) | typ zostaje `0x04` — podsystem obiektywu nie jest ani wyłączany, ani inicjalizowany |
+| `S_ZOOM_MOVIEREC` (`0x0077`) z `1:1`, `1:0x64`, `1:0xff`, `2:0x0101`, `4:0x00000001` | tubus nie drgnął |
+| `S_LC_GET_ALENS_INFO` (`0x00ca`), `S_LC_GET_ALENS_PINT_ADJ` (`0x00cb`) | `ff ff ff ff …` przy założonym i obudzonym obiektywie |
+| Blok `0x0420`, dowolny kod i payload | zawsze `Usage:` — scenariusze są w `--abid`, ale nie da się ich wywołać |
+| `S_IRIS_CLOSE_STDG` (`0x0080`) | ekran przygasł, ale to był **wygaszacz**, nie przysłona; raportowana przysłona została na f/3,5 |
+
+Skok `0x00 → 0x04` w `C_LM_LENS_TYPE`, który wyglądał na działające `S_LENS_INI`, był
+inicjalizacją mountu po przełożeniu obiektywu. Nic z powyższej tabeli nie powstało od
+komendy z shella.
+
+Dlaczego nie da się tym sterować:
+
+- **Brak kanału zwrotnego.** Ani CLI, ani serwis nie udostępnia gettera pozycji przysłony
+  czy zoomu, więc nie ma czym potwierdzić ruchu.
+- **Formaty struktur są w serwisie, nie w narzędziu.** `adjstctl` przekazuje
+  `[size]:[data]` przez `libtestcmd.so` → `libosal_uipc.so` i nie zna struktur — dlatego
+  każdy zgadnięty kształt jest przyjmowany i ignorowany.
+- **Scenariusze to osobny mechanizm.** `libtestcmd_scn.so` zrobiłby
+  `dlopen("/usr/scenario/<nazwa>.so")` i wywołał `scenario_run`, ale to CLI nigdy tam nie
+  dochodzi.
+
+Biblioteki: ARM EABI5, stripped, GCC Sony CE Linux 4.5.1 — `libtestcmd.so` (dyspozytor,
+parser argumentów, `--ifile` / `--ibfile` / `--obfile`), `libtestcmd_scn.so` (loader
+scenariuszy), `libosal_uipc.so` (transport).
+
+Wniosek: poza sesją serwisową `adjstctl` nie jest drogą do sterowania zoomem ani
+przysłoną. Dojście do tego z root shella zaczyna się od przechwycenia UIPC tego, co wysyła
+UI kamery — nie od kolejnych prób zgadywania komend.
+
 ## 3. Protokół przewodowy E-mount (z dumpów analizatora logicznego)
 
 Źródło: `github.com/Entropy512/sigrok-dumps`, `lens_mounts/sony_emount/README`.
