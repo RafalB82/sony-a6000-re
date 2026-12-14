@@ -63,6 +63,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private Object displayManager;
     private volatile boolean graphicsOff;
     private int restartTries;
+    private final StringBuilder keyLog = new StringBuilder();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -443,6 +444,11 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
 
             if (path.startsWith("/params")) {
                 body = cameraParams();
+            } else if (path.startsWith("/keys")) {
+                synchronized (keyLog) {
+                    body = keyLog.length() == 0 ? "(no keys seen)\n" : keyLog.toString();
+                }
+                type = "text/plain; charset=utf-8";
             } else if (path.startsWith("/disp")) {
                 body = displayCtl(parse(query));
             } else if (path.startsWith("/osd")) {

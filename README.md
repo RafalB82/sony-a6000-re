@@ -43,6 +43,7 @@ A structured knowledge base about the ILCE-6000 platform:
 | 18 | [CFW 3.93–4.35, WBI, film, video](docs/en/18-cfw-wbi-film-video.md) | What the CFW series, warm-boot image, 38 film looks and the second emulator lane add, and where they stop |
 | 19 | [a6100 remote control over LAN](docs/en/19-sony-remote-lan.md) | Zero-cost OpenWrt STA + NAT gateway to the camera's `DIRECT-xxxx` AP; full API inventory, exposure/zoom control, verified on hardware; §8 records the A6000 negative result for letting the camera join the LAN instead |
 | 20 | [A6000 as a LAN client: HTTP control from an app](docs/en/20-lan-control-app.md) | A PMCA app that never touches Wi-Fi: live view, HTTP on `:10000`, ISO/shutter/exposure mode and aperture through `CameraEx`, and the five things this body refuses |
+| 21 | [Inside Sony's Smart Remote Control](docs/en/21-src-internals.md) | The decompiled app: module map, the 74 scan codes and where they come from, how its setters reach the camera, and the per-device OSD that keeps HDMI clean |
 | — | [E-mount electrical reference](docs/en/e_mount_re.md) | Contacts, probe points, service UART, and how to capture the lens bus |
 | — | [Sources](docs/en/99-sources.md) | References with a credibility grade per source |
 
