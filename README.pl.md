@@ -40,7 +40,7 @@ Uporządkowana baza wiedzy o platformie ILCE-6000:
 | 16 | [Serwisówka](docs/pl/16-serwisowka.md) | Mapa arkuszy, kule i złącza debugowania oraz jak realnie okablowana jest migawka |
 | 17 | [Emulator i ISP](docs/pl/17-emulator-i-isp.md) | Co dodają maszyna QEMU a6000 i mapa ISP zweryfikowana na aparacie, i gdzie się kończą |
 | 18 | [CFW 3.93–4.35, WBI, film, wideo](docs/pl/18-cfw-wbi-film-wideo.md) | Co dodają seria CFW, warm-boot image, 38 looków filmowych i drugi tor emulacji, i gdzie się kończą |
-| 19 | [Sterowanie a6100 przez LAN](docs/pl/19-sony-remote-lan.md) | Darmowa bramka OpenWrt STA + NAT do AP `DIRECT-xxxx` kamery; pełna inwentaryzacja API, sterowanie ekspozycją i zoomem, sprawdzone na sprzęcie |
+| 19 | [Sterowanie a6100 przez LAN](docs/pl/19-sony-remote-lan.md) | Darmowa bramka OpenWrt STA + NAT do AP `DIRECT-xxxx` kamery; pełna inwentaryzacja API, sterowanie ekspozycją i zoomem, sprawdzone na sprzęcie; §8 zapisuje negatywny wynik na A6000 dla wariantu „kamera wchodzi do LAN" |
 | — | [Referencja E-mount](docs/pl/e_mount_re.md) | Styki, punkty sondowania, UART serwisowy i jak zrzucić magistralę obiektywu |
 | — | [Źródła](docs/pl/99-zrodla.md) | Odnośniki z oceną wiarygodności |
 
@@ -57,6 +57,8 @@ A6100 odpowiada wtedy na starszy Camera Remote API pod `192.168.122.1:10000`: IS
 migawkę, przysłonę, balans bieli i zoom napędu można czytać i zmieniać w trybie
 film/manual **bez ruszania pokrętła**. To pierwsza część repozytorium zweryfikowana na
 fizycznym sprzęcie — patrz [19](docs/pl/19-sony-remote-lan.md).
+Wariant „kamera wchodzi do LAN" został sprawdzony i nie działa: Smart Remote Control
+zabiera radio na własny AP, a link STA gaśnie (§8).
 
 ## Najważniejsze ustalenia na jednym ekranie
 
