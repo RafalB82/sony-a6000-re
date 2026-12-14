@@ -9,6 +9,10 @@ sprawdzono i dlaczego moduły bliźniaków nie dają się tak po prostu przenie�
 Zmierzone na A6000 3.21, A6300 2.01 i A6500 1.06 oraz na maszynie QEMU `sony-a6000`.
 `[HW]` = fizyczny aparat, `[E]` = emulator, `[S]` = pliki.
 
+> **Wynik.** Moduły kernel/UPM bliźniaków się nie przenoszą (§4.2–§4.3), ale A6000 nie
+> potrzebuje ich, żeby **jechać z USB**: stockowy Darwin przyjmuje rozkaz
+> `USB_CHG_IC_SET` i włącza ścieżkę zasilania OZ8072 bez flashowania (§4.4) `[HW]`.
+
 ## 1. Co robi ta funkcja
 
 A6300/A6500: `MENU → Setup → USB Power Supply → On`. Body odłącza transmisję danych USB
@@ -117,6 +121,61 @@ Podmiana stockowego UPM, a potem nieudane ładowanie A6500, zostawia body bez za
 zasilaniem; ponowne `insmod` stockowego `/usr/kmod/upm.ko` zawisło i aparat trzeba było
 wyłączyć baterią. Moduły są tylko w RAM, więc po restarcie body wraca do stocku.
 
+### 4.4 A6000 bez flashowania: `USB_CHG_IC_SET` [HW]
+
+Brakujących modułów kernel/UPM nie trzeba do samej ścieżki zasilania. Darwin ma już rozkaz
+BIONZ `USB_CHG_IC_SET` (blok `0x0d20`, kod `0xa0`, obsługa `0xc8bc` → `0xc660`: reg4/reg5/
+reg6 OZ8072), a stockowy `/usr/bin/adjstctl.elf` potrafi go wysłać z root shella Tweak.
+
+`adjstctl.elf` 3.21 zawsze wkłada w pakiet sekwencję `1`, a Darwin odrzuca rozkaz, którego
+sekwencja powtarza poprzednią (`res 0x88`). Kopia w `/tmp` z łatką pod offsetem pliku
+`0xd20`: `63 80` (`strh r3,[r4,#2]`) → `66 80` (`strh r6,[r4,#2]`; sekwencją staje się
+blok `0x0d20`) unika powtórzenia, gdy używać jej naprzemiennie z oryginałem. Md5 kopii to
+`29f0962ddd598124f09dd9c97194a57c`, oryginału `5cf81ede715d2f05c69875dca28e7ee7`.
+
+```
+# oba polecenia muszą zwrócić res: 0x01
+/tmp/adjseq.elf 0xd20 0xa0 b:0x02 b:0x0a b:0x00 b:0x00 b:0x00 b:0x00 b:0x00 b:0x00
+/usr/bin/adjstctl.elf 0xd20 0xa0 b:0x02 b:0x0a b:0x00 b:0x00 b:0x00 b:0x00 b:0x00 b:0x00
+```
+
+Pierwsze trzy bajty to dane, które Darwin kopiuje do swojego bufora (`0xc660`):
+
+| Bajt | Pole | Wartość |
+|---|---|---|
+| `0x02` | reg4[2:0] limit wejściowy | `0`=100, `1`=500, `2`=1500, `3`=900, `4`=2000 mA |
+| `0x0a` | reg5 = `(reg5 & 0x30) \| bajt` | wartość Off-exit (`2`) + bit 3 (`8`): USB zasila system |
+| `0x00` | reg6[2:0] wakeup charge | bity ładowania wyłączone |
+
+`carga` używa zamiast tego `b:0x02 b:0xc9 b:0x04` (reg5 `0xc0` + bit 3 + bit 0, reg6 `4`),
+skopiowane z wywołania ładowania w trybie off `0xc4e8(1,0xc0,4)`.
+
+Zmierzone na A6000 3.21 z włączonym aparatem i zasilaczem ściennym/serwisowym 5 V `[HW]`:
+
+| Stan | Pobór USB | Bateria |
+|---|---|---|
+| stock, przed rozkazem | ~90 mA | spada |
+| po `0x02 0x0a 0x00` (USB PWR, bez bitów ładowania) | 255–300 mA (≈288 mA stabilnie; skoki ~300 mA to aktywność aparatu) | 100% stoi na 100%, `BATT_V` `0xd2–0xd4` |
+| po `0x02 0xc9 0x04` (`carga`) | brak trwałego skoku powyżej 300 mA | 100% stoi; z akumulatorem 39% stał na 39% przez ~3 min, `BATT_V` `0xc5` stabilne |
+| zamiana/wyjęcie akumulatora przy włączonym aparacie po rozkazie | aparat nie gaśnie | **dowód**: body jedzie z USB, nie z ogniwa |
+| restart/wyłączenie aparatu | — | ładowanie w trybie off podniosło ogniwo 39% → 42% |
+
+Czyli bit ścieżki zasilania OZ8072 plus limit prądu wystarczą, żeby A6000 chodził z USB bez
+maszyny stanu UPM. To **nie** daje ładowania baterii przy włączonym aparacie (tak samo jest
+w USB Power Supply A6300/A6500) i nie ma nadzoru (temperatura/koniec ładowania); do
+streamu używać wariantu bez ładowania `0x02 0x0a 0x00`.
+
+Rozkaz żyje w RAM Darwina i nie przetrwa power cycle: po restarcie body wraca do stocku
+i trzeba wysłać komendę ponownie. Ekran trybu USB się nie zmienia: zasilacz serwisowy daje
+VBUS bez hosta USB, więc A6000 pokazuje ekran MTP / *Could not find the connected device*.
+`echo 2 > /proc/udm/usb_portMonitor` (`rc=0`) ani `rmmod usb_portMonitor` (`rc=0`) nie
+zmieniły ekranu; wyładowanie modułów funkcji gadget (`usbg_stillimage`, `usbg_storage`,
+`usbg_sen`) położyło stronę Linux/sieć i wymagało power cycle — **nie robić tego**. A6300
+omija ten ekran, bo `libBusPower.so` zatrzymuje gadget (`UsbCtrl_StopGadgetBusPower`)
+i powiadamia UPM; A6000 nie ma ani `libBusPower.so`, ani `libUsbChargingApp.so`, ani
+`k_upm_is_usb_power_supply`. Do czystego streamu użyć apki LAN / wyłączyć OSD HDMI
+([20](20-lan-control-app.md)).
+
 ## 5. Emulator [E]
 
 Maszyna QEMU `sony-a6000` (zewnętrzna linia `a6000-qemu`, dok. [17](17-emulator-i-isp.md))
@@ -133,7 +192,7 @@ Emulator nie modeluje OZ8072/ładowarki ani protokołu USB power Darwina, więc 
 dodatniego wyniku power-path. Jest natomiast wiernym, bezpiecznym stanowiskiem dla pytania
 o moduły/ABI: negatywne wyniki zgadzają się z body, a aparat nie jest narażony.
 
-## 6. Dlaczego to się nie przenosi
+## 6. Dlaczego moduły się nie przenoszą
 
 - Brakujący stan jest w **UPM**: UPM A6000 ma tylko wartości zdolności ładowarki
   (`PS_USB_POWER_SUPPLY_*`), a nie maszynę `PS_BATT_SUPPLY_*` /
@@ -143,9 +202,10 @@ o moduły/ABI: negatywne wyniki zgadzają się z body, a aparat nie jest narażo
 - Darwin A6000 0.78 ma już detekcję BC/Apple/Sony, więc patch Darwina nie jest pierwszą
   rzeczą do próby.
 - A6400/A6600 to CXD90045 (podpisane/inna platforma), nie źródło tych modułów.
-- Prawdziwa poprawka to port maszyny stanu USB supply do UPM A6000 (albo równoważna praca
-  na Darwinie), a nie `insmod`, patch vermagic czy stub PCIe. To projekt firmware'owy z
-  wysokim ryzykiem zawieszeń; **nie jest zaimplementowany**.
+- Dlatego nie działają `insmod`, patch vermagic ani stub PCIe. Rozkaz runtime z §4.4 omija
+  brakujące warstwy bez flashowania; port maszyny UPM/Darwina byłby nadal potrzebny do
+  automatycznego, trwałego trybu albo rozłączenia danych USB jak w A6300. Ten port
+  **nie jest zaimplementowany**.
 
 ## 7. Odtworzenie testów
 
@@ -182,14 +242,16 @@ NAND jest otwierany z `nand-snapshot=on`; zapisy gościa są odrzucane.
 
 ## 8. Co zrobić zamiast tego
 
-Użyj **dummy NP-FW50** (Sony AC-PW20 albo dummy USB-C PD). To jedyny pewny sposób pracy
-aparatu przy streamie; omija stos USB, enumerację i dodatkowe opóźnienie Wi-Fi widoczne po
-podłączeniu ładowarki (15 → 137 ms średniego pinga w jednym pomiarze).
+Do streamu aparat może jechać z USB **bez flashowania** rozkazem z §4.4 (`0x02 0x0a 0x00`,
+bez ładowania, limit 1500 mA); zastrzeżenia: trzeba go ponowić po każdym power cycle i
+aparat nadal pokazuje ekran trybu USB. **Dummy NP-FW50** (Sony AC-PW20 albo dummy USB-C PD)
+omija stos USB i ekran trybu całkowicie. Ładowarka dodaje też opóźnienie Wi-Fi
+(15 → 137 ms średniego pinga w jednym pomiarze).
 
-Jeśli chcesz iść drogą software'ową, następnym sensownym krokiem jest read-only studium
-portu maszyny USB supply z UPM A6500/A6300 do UPM A6000, testowane najpierw w emulatorze.
-Nie wgrywaj obrazu Darwina ani nie podmieniaj `upm.ko` na działającym body bez planu
-odzysku.
+Dla trwałego trybu USB Power Supply albo ekranu bez danych jak w A6300 następnym sensownym
+krokiem jest studium portu `libBusPower.so` / `libUsbChargingApp.so` oraz maszyny USB supply
+z UPM A6500/A6300 do A6000, testowane najpierw w emulatorze. Nie wgrywaj obrazu Darwina ani
+nie podmieniaj `upm.ko` na działającym body bez planu odzysku.
 
 ## 9. Wersje i pliki
 
