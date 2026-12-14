@@ -129,6 +129,7 @@ curl http://<camera>:10000/exit
 | `pmca-console info` reports a different model | the body may carry a model-name patch | trust the hardware, not the string |
 | holding the camera leaves the screen black and the buttons dead | an open `CameraEx` session takes the camera from the firmware UI | give the body back with `/exit` when you want to shoot by hand |
 | the body restarts after pressing PLAY | same cause: the UI and the session fight over the camera | as above |
+| `/params` hangs and the camera looks frozen after the mode dial was turned | the dial re-initialises the camera under the open `CameraEx` session; the call never returns | reboot the body; set the mode before starting the app and leave the dial alone while it runs |
 
 ## 7. Limits
 
@@ -149,6 +150,11 @@ curl http://<camera>:10000/exit
   and pressing PLAY then restarts the body. Sony's app gets both, and its manifest does
   show an activity next to a service, but reproducing that arrangement was not enough
   here. Treat the app as a streaming mode: it owns the camera, `/exit` hands it back.
+- **The mode dial must be left alone while the app runs.** Turning it re-initialises the
+  camera underneath the session: `getParameters()` then blocks forever, the HTTP endpoint
+  keeps answering while every camera call hangs, and neither the process nor `/exit` can be
+  relied on to clear it — the body needs a restart. A watchdog around the camera calls is
+  the obvious fix and is not implemented yet.
 - **One app instance per body**, but this is exactly what makes several cameras cheap:
   each one gets its own DHCP address, so nothing collides and no gateway is needed.
 

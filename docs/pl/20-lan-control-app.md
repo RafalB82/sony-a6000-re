@@ -129,6 +129,7 @@ curl http://<kamera>:10000/exit
 | `pmca-console info` pokazuje inny model | body może mieć patchowaną nazwę modelu | wierz sprzętowi, nie stringowi |
 | trzymanie kamery zostawia czarny ekran i martwe przyciski | otwarta sesja `CameraEx` zabiera kamerę firmware'owemu UI | oddaj body przez `/exit`, gdy chcesz fotografować ręcznie |
 | body restartuje się po naciśnięciu PLAY | ta sama przyczyna: UI i sesja walczą o kamerę | j.w. |
+| `/params` wisi i kamera wygląda na zamrożoną po przekręceniu tarczy trybu | tarcza reinicjalizuje kamerę pod otwartą sesją `CameraEx`; wywołanie nigdy nie wraca | restart body; tryb ustaw przed uruchomieniem aplikacji i nie ruszaj tarczy, gdy działa |
 
 ## 7. Ograniczenia
 
@@ -149,6 +150,11 @@ curl http://<kamera>:10000/exit
   naciśnięcie PLAY restartuje body. Aplikacja Sony dostaje jedno i drugie, a jej manifest
   faktycznie ma aktywność obok usługi, ale odtworzenie tego układu tu nie wystarczyło.
   Traktuj aplikację jako tryb streamu: jest właścicielem kamery, `/exit` oddaje ją.
+- **Tarczy trybu nie wolno ruszać, gdy aplikacja działa.** Przekręcenie jej reinicjalizuje
+  kamerę pod sesją: `getParameters()` blokuje się na zawsze, endpoint HTTP dalej odpowiada,
+  a każde wywołanie kamery wisi; ani proces, ani `/exit` nie dają się na to liczyć — body
+  wymaga restartu. Oczywistą poprawką jest watchdog wokół wywołań kamery; nie jest
+  zaimplementowany.
 - **Jedna instancja aplikacji na body**, ale właśnie to czyni kilka kamer tanimi: każda
   dostaje własny adres z DHCP, więc nic się nie koliduje i żadna bramka nie jest potrzebna.
 
