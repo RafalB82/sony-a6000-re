@@ -55,6 +55,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private Thread server;
     private android.os.PowerManager.WakeLock wakeLock;
     private volatile String lastRequest = "-";
+    private volatile String zoomInfo = "-";
     private int restartTries;
 
     @Override
@@ -88,6 +89,75 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
 
     // ---- camera ---------------------------------------------------------------
 
+    /**
+     * Subscribes to zoom changes through a dynamic proxy. ZoomInfo carries
+     * opticalPosition and opticalMagnification as public fields, which is the only way to
+     * read the zoom back from this body (Camera.Parameters reports zoom-supported=false).
+     */
+    private void registerZoomListener(Class<?> cx) {
+        try {
+            Class<?> lc = Class.forName("com.sony.scalar.hardware.CameraEx$ZoomChangeListener");
+            Object proxy = java.lang.reflect.Proxy.newProxyInstance(
+                    lc.getClassLoader(), new Class<?>[]{lc},
+                    new java.lang.reflect.InvocationHandler() {
+                        public Object invoke(Object p, Method m, Object[] args) {
+                            if ("onChanged".equals(m.getName()) && args != null && args.length > 0) {
+                                zoomInfo = describeZoom(args[0]);
+                            }
+                            return null;
+                        }
+                    });
+            cx.getMethod("setZoomChangeListener", lc).invoke(camex, proxy);
+        } catch (Throwable t) {
+            Log.e(TAG, "zoom listener failed", t);
+        }
+    }
+
+    private String describeZoom(Object info) {
+        if (info == null) {
+            return "no ZoomInfo";
+        }
+        try {
+            Class<?> c = info.getClass();
+            return "opticalPos=" + c.getField("opticalPosition").getInt(info)
+                    + " opticalMag=" + c.getField("opticalMagnification").getInt(info)
+                    + " digitalPos=" + c.getField("digitalPosition").getInt(info)
+                    + " digitalMag=" + c.getField("digitalMagnification").getInt(info)
+                    + " type=" + c.getField("digitalZoomType").get(info)
+                    + " stopped=" + c.getField("stopped").getBoolean(info);
+        } catch (Throwable t) {
+            return "ZoomInfo unreadable: " + t;
+        }
+    }
+
+    /** startZoom(direction, speed) for a while, then stopZoom(). */
+    private String cameraZoom(Map<String, String> q) {
+        synchronized (lock) {
+            if (camex == null) {
+                return "no CameraEx handle\n";
+            }
+            StringBuilder log = new StringBuilder();
+            try {
+                Class<?> cx = camex.getClass();
+                String d = q.containsKey("dir") ? q.get("dir") : "in";
+                // 0 = towards tele, 1 = towards wide (measured on the 16-50 PZ)
+                int dir = d.equals("in") ? 0 : (d.equals("out") ? 1 : Integer.parseInt(d));
+                int speed = Integer.parseInt(q.containsKey("speed") ? q.get("speed") : "1");
+                int ms = Integer.parseInt(q.containsKey("ms") ? q.get("ms") : "500");
+                log.append("startZoom(").append(dir).append(", ").append(speed).append(") for ")
+                        .append(ms).append(" ms\n");
+                cx.getMethod("startZoom", int.class, int.class).invoke(camex, dir, speed);
+                Thread.sleep(ms);
+                cx.getMethod("stopZoom").invoke(camex);
+                Thread.sleep(300);
+                log.append("zoom: ").append(zoomInfo).append('\n');
+            } catch (Throwable t) {
+                log.append("zoom FAILED: ").append(t).append('\n');
+            }
+            return log.toString();
+        }
+    }
+
     /** Sony's camera, opened the way Sony's own app opens it. */
     private boolean openCamera() {
         try {
@@ -96,6 +166,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                     Class.forName("com.sony.scalar.hardware.CameraEx$OpenOptions"));
             camex = open.invoke(null, 0, null);
             camera = (Camera) cx.getMethod("getNormalCamera").invoke(camex);
+            registerZoomListener(cx);
             Log.i(TAG, "camera opened through CameraEx");
             return true;
         } catch (Throwable t) {
@@ -235,6 +306,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
 
             if (path.startsWith("/params")) {
                 body = cameraParams();
+            } else if (path.startsWith("/zoom")) {
+                body = cameraZoom(parse(query));
             } else if (path.startsWith("/cls")) {
                 body = dumpClass(parse(query).get("name"));
             } else if (path.startsWith("/set")) {
@@ -409,7 +482,12 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             for (int i = 0; i < methods.length; i++) {
                 sb.append(methods[i].toString()).append('\n');
             }
-            sb.append("# ").append(methods.length).append(" methods\n");
+            java.lang.reflect.Field[] fields = c.getFields();
+            for (int i = 0; i < fields.length; i++) {
+                sb.append("field ").append(fields[i].toString()).append('\n');
+            }
+            sb.append("# ").append(methods.length).append(" methods, ")
+              .append(fields.length).append(" fields\n");
         } catch (Throwable t) {
             sb.append("FAILED: ").append(t).append('\n');
         }
@@ -438,6 +516,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                         sb.append("   f/").append(Double.parseDouble(apr) / 100.0);
                     }
                     sb.append("   ").append(mode);
+                    sb.append("   ").append(zoomInfo);
                 } catch (Throwable t) {
                     sb.append("params failed: ").append(t);
                 }

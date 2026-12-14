@@ -39,10 +39,10 @@ Aplikacja otwiera kamerę, rysuje podgląd, pokazuje OSD i odpowiada po HTTP na
 | ISO | `iso-sensitivity=400` trzyma się |
 | Migawka | `1/125` trzyma się w M (aplikuje się chwilę po wywołaniu) |
 | Przysłona | `f/5.6` osiągnięta krokami `incrementAperture`/`decrementAperture` |
+| Zoom | `startZoom(0, speed)` do tele, `startZoom(1, speed)` do szerokiego, `stopZoom()` kończy; `ZoomInfo` podaje pozycję |
 | Wyjście | `GET /exit` |
 
-## 3. Pięć rzeczy, na których to body stoi [HW]
-
+## 3. Sześć rzeczy, na których to body stoi [HW]
 1. **`SurfaceHolder.setType(SURFACE_TYPE_PUSH_BUFFERS)`** przed dodaniem callbacku.
    Bez tego podgląd nigdy nie startuje.
 2. **Pierwsze `startPreview()` jest odrzucane** — `RuntimeException: startPreview failed`
@@ -53,7 +53,14 @@ Aplikacja otwiera kamerę, rysuje podgląd, pokazuje OSD i odpowiada po HTTP na
    ignorowana i wraca niezmieniona. Jedyna droga, która rusza przysłonę, to
    `CameraEx.incrementAperture()` / `decrementAperture()`, krok po kroku do wartości
    raportowanej przez kamerę.
-5. **`scene-mode` żyje tylko tyle, ile sesja.** Zapisane i odczytane jako
+5. **`zoom` też nie jest w `Camera.Parameters`** — raportuje `zoom-supported=false`.
+   Steruje nim `CameraEx.startZoom(direction, speed)`: **0 w stronę tele, 1 w stronę
+   szeroką**, `2` rzuca wyjątek; `stopZoom()` kończy ruch. `setZoomChangeListener`
+   oddaje `ZoomInfo`, którego publiczne pola niosą `opticalPosition`,
+   `opticalMagnification`, a poza końcem optycznym także stopień cyfrowy
+   (`digitalZoomType=super-resolution`). Zmierzone na 16-50 PZ: `0` przy 1,0×, `100`
+   przy 3,1×.
+6. **`scene-mode` żyje tylko tyle, ile sesja.** Zapisane i odczytane jako
    `manual-exposure` wraca do `program-auto` w chwili zamknięcia kamery. Serwer, który
    otwiera kamerę na każde żądanie, nigdy nie utrzyma M; ten trzyma ją otwartą.
 
@@ -74,6 +81,7 @@ Następnie z dowolnego hosta w LAN-ie:
 curl http://<kamera>:10000/
 curl "http://<kamera>:10000/set?scene-mode=manual-exposure&iso=400&shutter=1/125"
 curl "http://<kamera>:10000/set?aperture=5.6"
+curl "http://<kamera>:10000/zoom?dir=in&speed=4&ms=400"
 curl http://<kamera>:10000/exit
 ```
 
@@ -93,7 +101,7 @@ curl http://<kamera>:10000/exit
   trzymaj kamerę w sieci, której ufasz.
 - **Aplikacja jest właścicielem kamery, gdy działa**, więc UI kamery nie da się w tym
   czasie używać. Sterowanie i podgląd są w aplikacji.
-- **Start/stop nagrania i zoom nie zostały zaimplementowane.** `CameraEx` udostępnia
+- **Start/stop nagrania nie zostało zaimplementowane.** `CameraEx` udostępnia
   `burstableTakePicture`, `cancelTakePicture`, nagrywanie interwałowe i inne przez
   interfejsy listenerów — to oczywisty następny krok, nie zmierzony wynik.
 - **Jedna instancja aplikacji na body**, ale właśnie to czyni kilka kamer tanimi: każda

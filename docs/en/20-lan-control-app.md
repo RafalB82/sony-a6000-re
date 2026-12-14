@@ -39,6 +39,7 @@ The app opens the camera, renders its live view, shows an OSD and answers HTTP o
 | ISO | `iso-sensitivity=400` holds |
 | Shutter | `1/125` holds in M (applied a moment after the call) |
 | Aperture | `f/5.6` reached by stepping `incrementAperture`/`decrementAperture` |
+| Zoom | `startZoom(0, speed)` in, `startZoom(1, speed)` out, `stopZoom()` to end; `ZoomInfo` reports the position |
 | Exit | `GET /exit` |
 
 ## 3. The five things this body insists on [HW]
@@ -53,7 +54,13 @@ The app opens the camera, renders its live view, shows an OSD and answers HTTP o
    and read back unchanged. The only way that moves the iris is
    `CameraEx.incrementAperture()` / `decrementAperture()`, stepped until the reported
    value matches.
-5. **`scene-mode` only survives while the session lives.** Written and read back as
+5. **`zoom` is not in `Camera.Parameters` either** — it reports `zoom-supported=false`.
+   `CameraEx.startZoom(direction, speed)` drives it: **0 towards tele, 1 towards wide**,
+   `2` throws; `stopZoom()` ends the move. `setZoomChangeListener` hands back a
+   `ZoomInfo` whose public fields carry `opticalPosition`, `opticalMagnification` and,
+   past the optical end, the digital stage (`digitalZoomType=super-resolution`). Measured
+   on the 16-50 PZ: `0` at 1.0× out to `100` at 3.1×.
+6. **`scene-mode` only survives while the session lives.** Written and read back as
    `manual-exposure`, it reverts to `program-auto` the moment the camera is closed. A
    server that opens the camera per request can never hold M; this one holds it.
 
@@ -74,6 +81,7 @@ Then, from any host on the LAN:
 curl http://<camera>:10000/
 curl "http://<camera>:10000/set?scene-mode=manual-exposure&iso=400&shutter=1/125"
 curl "http://<camera>:10000/set?aperture=5.6"
+curl "http://<camera>:10000/zoom?dir=in&speed=4&ms=400"
 curl http://<camera>:10000/exit
 ```
 
@@ -93,7 +101,7 @@ curl http://<camera>:10000/exit
   and keep the camera on a network you trust.
 - **The app owns the camera while it runs**, so the camera's own UI cannot be used at the
   same time. Control and live view are in the app.
-- **Recording start/stop and zoom were not implemented.** `CameraEx` exposes
+- **Recording start/stop was not implemented.** `CameraEx` exposes
   `burstableTakePicture`, `cancelTakePicture`, interval recording and more through its
   listener interfaces; that is the obvious next step, not a measured result.
 - **One app instance per body**, but this is exactly what makes several cameras cheap:
