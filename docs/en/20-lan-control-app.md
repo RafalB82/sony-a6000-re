@@ -129,7 +129,7 @@ curl http://<camera>:10000/exit
 | `pmca-console info` reports a different model | the body may carry a model-name patch | trust the hardware, not the string |
 | holding the camera leaves the screen black and the buttons dead | an open `CameraEx` session takes the camera from the firmware UI | give the body back with `/exit` when you want to shoot by hand |
 | the body restarts after pressing PLAY | same cause: the UI and the session fight over the camera | as above |
-| `/params` hangs and the camera looks frozen after the mode dial was turned | the dial re-initialises the camera under the open `CameraEx` session; the call never returns | reboot the body; set the mode before starting the app and leave the dial alone while it runs |
+| the body hangs completely after the mode dial was turned — Wi-Fi gone, no ping, nothing answers | the dial re-initialises the camera under the open `CameraEx` session, and the camera service takes the rest down with it | pull the battery; set the mode before starting the app and leave the dial alone while it runs |
 
 ## 7. Limits
 
@@ -151,11 +151,11 @@ curl http://<camera>:10000/exit
   show an activity next to a service, but reproducing that arrangement was not enough
   here. Treat the app as a streaming mode: it owns the camera, `/exit` hands it back.
 - **The mode dial must be left alone while the app runs.** Turning it re-initialises the
-  camera underneath the session: `getParameters()` then blocks forever, the HTTP endpoint
-  keeps answering while every camera call hangs, and neither the process nor `/exit` can be
-  relied on to clear it — the body needs a restart. The app now runs every camera call on a
-  worker with a six-second deadline: a frozen session is reported instead of hanging the
-  endpoint, but it still needs the restart.
+  camera underneath the session. Two outcomes were measured: `getParameters()` blocking
+  forever while HTTP kept answering, and — the second time — the whole body going down, WiFi
+  included, with no ping and no HTTP at all. The watchdog (six seconds per camera call)
+  covers only the first case; nothing in the app can cover the second, which needs the
+  battery pulled.
 - **One app instance per body**, but this is exactly what makes several cameras cheap:
   each one gets its own DHCP address, so nothing collides and no gateway is needed.
 
