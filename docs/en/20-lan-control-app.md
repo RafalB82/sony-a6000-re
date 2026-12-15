@@ -8,6 +8,9 @@ radio, no NAT, no per-camera gateway.
 Measured on an A6000 on 2026-12-14 from the OpenMemories-Tweak root shell and over ADB.
 The app is in [`tools/sonyhttpd/`](../../tools/sonyhttpd/).
 
+Running the camera from USB instead of the battery, and hiding the USB mode screen, is
+covered in [22](22-usb-power.md).
+
 ## 1. Why
 
 Smart Remote Control is the only thing that serves `:10000`, and starting it takes the

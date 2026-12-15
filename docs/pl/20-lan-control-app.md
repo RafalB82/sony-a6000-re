@@ -8,6 +8,9 @@ radia, bez NAT-u, bez bramki na kamerę.
 Zmierzone na A6000, 14.12.2026, z root shella OpenMemories-Tweak oraz po ADB.
 Aplikacja: [`tools/sonyhttpd/`](../../tools/sonyhttpd/).
 
+Zasilanie aparatu z USB zamiast baterii i pomijanie ekranu trybu USB opisuje
+[22](22-usb-power.md).
+
 ## 1. Po co
 
 Smart Remote Control to jedyna rzecz, która udostępnia `:10000`, a jej uruchomienie

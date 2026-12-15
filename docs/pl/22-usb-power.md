@@ -1,4 +1,4 @@
-# 22 — USB Power Supply: funkcja A6300/A6500, której nie da się przenieść
+# 22 — Zasilanie USB w A6000: bezflashowe zasilanie, pomijanie ekranu i funkcja A6300/A6500
 
 [20](20-lan-control-app.md) zostawia aparat na ładowarce USB podczas pracy. A6000 nie
 chce z tego zasilania korzystać: port się enumeruje (Mass Storage, MTP albo *Check the
@@ -12,6 +12,9 @@ Zmierzone na A6000 3.21, A6300 2.01 i A6500 1.06 oraz na maszynie QEMU `sony-a60
 > **Wynik.** Moduły kernel/UPM bliźniaków się nie przenoszą (§4.2–§4.3), ale A6000 nie
 > potrzebuje ich, żeby **jechać z USB**: stockowy Darwin przyjmuje rozkaz
 > `USB_CHG_IC_SET` i włącza ścieżkę zasilania OZ8072 bez flashowania (§4.4) `[HW]`.
+> Helper z patchem RAM ponawia go po starcie i pomija ekran trybu USB przy hot-plugu
+> (§4.5) `[HW]`; boot z już podłączonym kablem nadal wymaga hooka wczesnego bootu —
+> próba ominięcia migawki WBI zakończyła się utratą bootu i czeka na odzysk SWD (§4.5).
 
 ## 1. Co robi ta funkcja
 
@@ -160,21 +163,36 @@ Zmierzone na A6000 3.21 z włączonym aparatem i zasilaczem ściennym/serwisowym
 | zamiana/wyjęcie akumulatora przy włączonym aparacie po rozkazie | aparat nie gaśnie | **dowód**: body jedzie z USB, nie z ogniwa |
 | restart/wyłączenie aparatu | — | ładowanie w trybie off podniosło ogniwo 39% → 42% |
 
+Późniejszy pomiar na pracującym aparacie z aktywnym helperem/Wi-Fi (Wi-Fi, telnet i ADB
+włączone) pokazał **550–790 mA** na zewnętrznym mierniku USB (2,75–3,95 W przy 5 V)
+`[HW]`. Warunki różnią się od wcześniejszego pomiaru na zasilaczu serwisowym 5 V
+(255–300 mA), więc obowiązują oba zakresy: port USB 2.0 500 mA nie pokryje pracującego
+aparatu, a limit wejściowy 1500 mA (`0x02`) zostawia tylko 0,7–0,95 A zapasu na
+ładowanie.
+
+**Telemetria prądu w aparacie.** Sam aparat nie udostępnia prądu wejściowego USB: Linux
+nie ma `/sys/class/power_supply` ani hwmon, a A6000 nie rejestruje `usb/buspwr`; `ACV_V`
+zwraca 0, `GeneralAD`/`SystemAD` nie odpowiadają, a `IB_CURRENT` w UPM
+(`0xd03 0x4005 b:0x01`) zwraca 0, podczas gdy `BATT_V` (`0xd01 0x10`) to tylko
+jednobajtowy ADC napięcia baterii. Ze zlecenia znany jest skonfigurowany limit wejściowy
+(`0x02` = 1500 mA), ale rzeczywisty prąd USB wymaga zewnętrznego miernika `[HW]`.
+
 Czyli bit ścieżki zasilania OZ8072 plus limit prądu wystarczą, żeby A6000 chodził z USB bez
 maszyny stanu UPM. To **nie** daje ładowania baterii przy włączonym aparacie (tak samo jest
 w USB Power Supply A6300/A6500) i nie ma nadzoru (temperatura/koniec ładowania); do
 streamu używać wariantu bez ładowania `0x02 0x0a 0x00`.
 
 Rozkaz żyje w RAM Darwina i nie przetrwa power cycle: po restarcie body wraca do stocku
-i trzeba wysłać komendę ponownie. Ekran trybu USB się nie zmienia: zasilacz serwisowy daje
-VBUS bez hosta USB, więc A6000 pokazuje ekran MTP / *Could not find the connected device*.
+i trzeba wysłać komendę ponownie. Bez helpera z §4.5 ekran trybu USB się nie zmienia:
+zasilacz serwisowy daje VBUS bez hosta USB, więc A6000 pokazuje ekran MTP / *Could not find
+the connected device*.
 `echo 2 > /proc/udm/usb_portMonitor` (`rc=0`) ani `rmmod usb_portMonitor` (`rc=0`) nie
 zmieniły ekranu; wyładowanie modułów funkcji gadget (`usbg_stillimage`, `usbg_storage`,
 `usbg_sen`) położyło stronę Linux/sieć i wymagało power cycle — **nie robić tego**. A6300
 omija ten ekran, bo `libBusPower.so` zatrzymuje gadget (`UsbCtrl_StopGadgetBusPower`)
 i powiadamia UPM; A6000 nie ma ani `libBusPower.so`, ani `libUsbChargingApp.so`, ani
 `k_upm_is_usb_power_supply`. Do czystego streamu użyć apki LAN / wyłączyć OSD HDMI
-([20](20-lan-control-app.md)).
+([20](20-lan-control-app.md)) oraz pomijania ekranu w czasie działania z §4.5.
 
 ### 4.5 Pomijanie ekranu trybu USB w czasie działania (hot-plug) [HW]
 
@@ -233,20 +251,54 @@ Obecny działający sposób to więc **boot bez kabla, potem podłączenie po st
 Bateria musi mieć dość ładunku na boot; przy wyłączonym aparacie ładowanie z USB działa
 (~1,5 A).
 
-**Odłożone — hook wczesnego bootu.** Żeby obsłużyć boot z już podłączonym kablem, jądro
-trzeba załatać przed startem `im.elf`. Planowany był hook inita przez
-`/setting/mode/dmode` + `/setting/env.txt`: na hoście/QEMU `sbin/init` czyta
-`/setting/mode/dmode`, ustawia `is_oreore_env`, czyta `/setting/env.txt` i woła `putenv`
-przed startem bootina, a wrapper `/tmp/im.elf` wołający `mempatch` i potem
-`exec /usr/bin/im.elf` dostaje `PATH=/tmp:...` i `TWEAKBOOT=1`. Na fizycznym aparacie to
-nie zadziałało: `/proc/1/environ` i `/proc/134/environ` mają domyślny `PATH` i brak
-`TWEAKBOOT`; `dmode=3k` nie dał `LD_PRELOAD` w środowisku bootina, choć pliki były na
-zamontowanym `/setting`. Trzeba sprawdzić, czy faktycznie bootowane initrd pochodzi z WBI
-innego obrazu, albo czemu `check_mode_file` nie widzi `/setting/mode/dmode` przed
-`check_oreore2`; inny wczesny hook albo kontrolowana edycja surowej partycji wymagałyby
-planu odzysku. Pozostałości do tego śledztwa: `/setting/env.txt` (tylko `PATH=...` +
-`TWEAKBOOT=1`), `/tmp/im.elf`, `/tmp/mempatch`; `dmode` przywrócone do `3`. Czysty,
-trwały tryb USB Power Supply (odcięte dane jak w A6300) to nadal osobny port z §6.
+**Wczesny hook, WBI i incydent 2026-12-15.** Żeby obsłużyć boot z już podłączonym
+kablem, jądro trzeba załatać przed startem `im.elf`. Planowany hook inita przez
+`/setting/mode/dmode` + `/setting/env.txt` zadziałał w QEMU, ale nie na aparacie:
+`/proc/1/environ` i `/proc/134/environ` mają domyślny `PATH`, brak `TWEAKBOOT` i brak
+`LD_PRELOAD` po `dmode=3k`. Śledztwo ustaliło przyczynę: **A6000 startuje z migawki WBI
+(`nflasha5`, `WBI1`), a migawka zawiera starą stronę FAT `/setting`** (wpisy
+`BACKUP.BAK`, `SEN`, `UPDATER`, `HASP~1`, `BACKUP.BIN`, `DMMCON~1.BIN`, `APPFW~1`,
+`FACEDMY.BIN`, `ETOOLS~1`, `KEMCO.TXT`, `PSD.BIN`, `ULOGIO.BIN`, `GPS`, `INIT_BK.BAK`,
+`INIOK`; brak `MODE` i `ENV.TXT`). Dlatego `dmode=2`/`3k`/`3w` i `env.txt` są
+niewidoczne dla `init`/`bootin` przy ~1,3 s, choć później `cat /setting/...` widzi pliki;
+także `statfs` `/setting` podaje nieaktualne wolne klastry z WBI (365), więc
+zapełnienie `/setting` i gałąź `dosfsck -Y` nie pomogły. Próba dodania `/bin/im.elf`
+na rootfs nie powiodła się: `dnflasha7`/`dnflasha15` są efektywnie read-only
+(`echo > /bin/...` → `EINVAL`), a zapisywalne są `nflasha*` (`/setting`, `/tmp`).
+
+WBI jest statyczną migawką stockową 3.21 (6 próbek 4 KB `nflasha5` zgodnych z lokalnym
+firmware; `/system/initrd.img` md5 `9d2567ea…`, `/sbin/init` md5 `95d4544e…`). Próba
+wymuszenia świeżego odczytu NAND przez wyzerowanie pierwszego sektora WBI (jak fabryczny
+`ud_wbi_drop.elf`: `dd if=/dev/zero of=/dev/nflasha5 bs=512 count=1`) **zakończyła się
+utratą bootu na tej sztuce**: po `OFF/ON` jest czarny ekran, brak sieci i brak enumeracji
+USB (także po zamianie kabla), a przełącznik reaguje dopiero po wyjęciu baterii; po
+2–3 min nic się nie działo (pełnego 15 min nie czekano). **Nie powtarzać dropu WBI bez
+gotowego SWD/odzysku.**
+
+**Stan do odzysku (2026-12-15).** Pierwsze 512 B `nflasha5` = zera; reszta WBI
+niezmieniona. Kopia pierwszych 4 KB stockowego nagłówka: `/tmp/wbi_head4k.bin` na
+aparacie (jeśli `/tmp` przetrwał) i `/tmp/opencode/wbi_head4k_stock.bin` na hoście,
+md5 `8af74a6069f8f87d773cc6281a709be2` (identyczna z lokalnym `nflasha5`). W `/setting`:
+`mode/dmode` = `2`, `env.txt` = `PATH=/tmp:...` + `TWEAKBOOT=1`/`TESTHOOK=1`/`EARLYHOOK=1`,
+brak `fill.bin`; w `/tmp`: `im.elf` = earlypatch (md5
+`b07ae5c6334ceaca14987e69312d8fe5`), brak `earlypatch.log`. Nie flashowano
+`nflasha3/7/15/16`; `initrd.img` i `/sbin/init` są stockowe.
+
+**Odzysk.** Bez działającego Linuksa jedyna udokumentowana droga to **SWD** na padach
+`R4911` (SWCLK) / `R4912` (SWDIO) + masa od strony BIONZ: OpenOCD/CMSIS-DAP zatrzymuje
+Loader3 i przy `chk updater` (`0xc01f15c0`) ustawia `r0=0` (ekwiwalent istnienia
+`\updater\mode`), co wybiera BootMode 3 (`0xc01f1e16`) i ładuje fabryczny updater z
+`nflasha1` (`0xc01f1378`); aparat enumeruje `054c:03e2`. Potem przez
+`pmca-console updatershell -m ILCE-6000` przywrócić pierwsze 4 KB `/dev/nflasha5` z
+kopii (lub zainstalować oficjalny firmware przez PMCA) i wyczyścić
+`/setting/mode/dmode`, `/setting/env.txt`, `/tmp/im.elf`. Materiały w tym repo:
+`tools/recovery/` (`README.md`, `r48_updater_swd.cfg`, `wbi_head4k_stock.bin`). Plan i
+skrypt SWD: `nicolvus/a6000-fw-decomp` — `analysis/e26-recovery/r48_updater_swd.cfg`,
+`docs/capture/e26-r48-plan-recuperacion-actualizador-swd.md`,
+`docs/capture/e26-r49-cierre-recuperacion-326.md`. Po odzysku hook `dmode`/`env.txt`
+powinien działać na czystym NAND; `earlypatch` nie był jeszcze uruchomiony na aparacie,
+więc najpierw trzeba go przetestować. Czysty, trwały tryb USB Power Supply (odcięte dane
+jak w A6300) to nadal osobny port z §6.
 
 ## 5. Emulator [E]
 
@@ -318,7 +370,7 @@ Do streamu aparat może jechać z USB **bez flashowania** rozkazem z §4.4 (`0x0
 bez ładowania, limit 1500 mA); helper z §4.5 ponawia go przy starcie i wycisza ekran trybu
 USB A6000 przy hot-plugu. Obecny przetestowany sposób to: boot bez USB, poczekać na
 Wi-Fi/helper, potem podłączyć USB (§4.5); boot z już podłączonym kablem nadal wymaga
-odłożonego hooka wczesnego bootu. **Dummy NP-FW50** (Sony AC-PW20 albo dummy USB-C PD)
+hooka wczesnego bootu (aparat jest w trakcie odzysku SWD po incydencie z WBI, §4.5). **Dummy NP-FW50** (Sony AC-PW20 albo dummy USB-C PD)
 omija stos USB i ekran trybu całkowicie. Ładowarka dodaje też opóźnienie Wi-Fi
 (15 → 137 ms średniego pinga w jednym pomiarze).
 

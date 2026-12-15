@@ -1,4 +1,4 @@
-# 22 — USB Power Supply: the A6300/A6500 feature that does not port
+# 22 — USB power on the A6000: no-flash power, screen bypass and the A6300/A6500 feature
 
 [20](20-lan-control-app.md) leaves the camera on a USB charger while it runs. The A6000
 refuses to use that power: the port enumerates (Mass Storage, MTP, or *Check the connected
@@ -11,7 +11,10 @@ machine. `[HW]` = physical camera, `[E]` = emulator, `[S]` = files.
 
 > **Result.** The sibling kernel/UPM modules do not port (§4.2–§4.3), but the A6000 does
 > not need them to **run from USB**: the stock Darwin accepts the `USB_CHG_IC_SET` order
-> and switches the OZ8072 power path on without flashing (§4.4) `[HW]`.
+> and switches the OZ8072 power path on without flashing (§4.4) `[HW]`. A RAM-patch helper
+> re-applies it after boot and suppresses the USB mode screen on hot-plug (§4.5) `[HW]`;
+> booting with the cable already connected still needs an early-boot hook — the attempt
+> to bypass the WBI snapshot lost boot and is awaiting SWD recovery (§4.5).
 
 ## 1. What the feature does
 
@@ -162,21 +165,37 @@ Measured on an A6000 3.21 with the camera on and a 5 V wall/service supply `[HW]
 | battery swapped/removed while the camera was on, after the order | camera stays on | **proof**: the body runs from USB, not the cell |
 | camera restarted/off | — | off-mode charging raised the 39% pack to 42% |
 
+A later measurement on the running camera with the helper/Wi-Fi setup active (Wi-Fi,
+telnet and ADB up) read **550–790 mA** on the external USB meter (2.75–3.95 W at 5 V)
+`[HW]`. The conditions differ from the earlier 5 V service-supply measurement
+(255–300 mA), so both ranges apply: a 500 mA USB 2.0 port does not cover the running
+camera, and the 1500 mA input limit (`0x02`) leaves only 0.7–0.95 A of headroom for
+charging.
+
+**Camera-side current telemetry.** The camera itself does not expose USB input current:
+Linux has no `/sys/class/power_supply` or hwmon and the A6000 does not register
+`usb/buspwr`; `ACV_V` reads 0, `GeneralAD`/`SystemAD` do not answer, and UPM `IB_CURRENT`
+(`0xd03 0x4005 b:0x01`) reads 0 while `BATT_V` (`0xd01 0x10`) is only a one-byte
+battery-voltage ADC. The configured input limit (`0x02` = 1500 mA) is known from the
+command, but actual USB current needs an external meter `[HW]`.
+
 So the OZ8072 power-path bit plus a current limit is enough to run the A6000 from USB
 without the UPM state machine. It does **not** give battery charging while the camera is
 on (the same is true of A6300/A6500 USB Power Supply) and it is unsupervised (no
 temperature/full-charge logic); use the non-charging `0x02 0x0a 0x00` for streaming.
 
 The order lives in Darwin RAM and does not survive a power cycle: after a reboot the body
-is back to stock and the command has to be applied again. The USB mode screen is unchanged:
-a service supply provides VBUS without a USB host, so the A6000 shows its MTP / *Could not
-find the connected device* screen. `echo 2 > /proc/udm/usb_portMonitor` (`rc=0`) and
-`rmmod usb_portMonitor` (`rc=0`) did not change the screen; unloading the gadget function
+is back to stock and the command has to be applied again. Without the helper of §4.5 the
+USB mode screen is unchanged: a service supply provides VBUS without a USB host, so the
+A6000 shows its MTP / *Could not find the connected device* screen.
+`echo 2 > /proc/udm/usb_portMonitor` (`rc=0`) and `rmmod usb_portMonitor` (`rc=0`) did not
+change the screen; unloading the gadget function
 modules (`usbg_stillimage`, `usbg_storage`, `usbg_sen`) took the Linux side/network down
 and needed a power cycle — do not do it. A6300 avoids that screen because `libBusPower.so`
 stops the gadget (`UsbCtrl_StopGadgetBusPower`) and notifies UPM; A6000 has neither
 `libBusPower.so` nor `libUsbChargingApp.so` nor `k_upm_is_usb_power_supply`. For a clean
-stream use the LAN app / HDMI OSD off ([20](20-lan-control-app.md)).
+stream use the LAN app / HDMI OSD off ([20](20-lan-control-app.md)) and the runtime screen
+bypass in §4.5.
 
 ### 4.5 Runtime bypass of the USB mode screen (hot-plug) [HW]
 
@@ -234,21 +253,55 @@ the keypad does not dismiss it (power cycle required). So the current working re
 **boot unplugged, then plug in after the helper has started**. The battery must have
 enough charge for the boot; with the camera off, USB charging works (~1.5 A).
 
-**Deferred work — early boot hook.** To cover boot with the cable already connected, the
-kernel must be patched before `im.elf` starts. The intended path was init's own
-`/setting/mode/dmode` + `/setting/env.txt` hook: on host/QEMU `sbin/init` reads
-`/setting/mode/dmode`, sets `is_oreore_env`, reads `/setting/env.txt`, calls `putenv`
-before launching bootin, and a `/tmp/im.elf` wrapper invoking `mempatch` then
-`exec /usr/bin/im.elf` receives `PATH=/tmp:...` and `TWEAKBOOT=1`. On the physical camera
-this did not happen: `/proc/1/environ` and `/proc/134/environ` show the default `PATH` and
-no `TWEAKBOOT`; `dmode=3k` produced no `LD_PRELOAD` in bootin's environment, although the
-files were present on mounted `/setting`. Investigate whether the actually booted initrd
-comes from the WBI/another image, or why `check_mode_file` does not see
-`/setting/mode/dmode` before `check_oreore2`; another early hook or a controlled raw
-partition edit would need a recovery plan. Current leftovers for that investigation:
-`/setting/env.txt` (only `PATH=...` + `TWEAKBOOT=1`), `/tmp/im.elf`,
-`/tmp/mempatch`; `dmode` is restored to `3`. A clean permanent USB Power Supply mode
-(data disconnected like the A6300) is still the separate porting work in §6.
+**Early hook, WBI and the 2026-12-15 incident.** To cover boot with the cable already
+connected, the kernel must be patched before `im.elf` starts. The planned init hook via
+`/setting/mode/dmode` + `/setting/env.txt` worked in QEMU but not on the camera:
+`/proc/1/environ` and `/proc/134/environ` show the default `PATH`, no `TWEAKBOOT`, and
+no `LD_PRELOAD` after `dmode=3k`. The investigation found the cause: **the A6000 boots
+from the WBI snapshot (`nflasha5`, `WBI1`), and that snapshot contains a stale FAT
+directory page for `/setting`** (entries `BACKUP.BAK`, `SEN`, `UPDATER`, `HASP~1`,
+`BACKUP.BIN`, `DMMCON~1.BIN`, `APPFW~1`, `FACEDMY.BIN`, `ETOOLS~1`, `KEMCO.TXT`,
+`PSD.BIN`, `ULOGIO.BIN`, `GPS`, `INIT_BK.BAK`, `INIOK`; no `MODE` or `ENV.TXT`).
+`dmode=2`/`3k`/`3w` and `env.txt` were therefore invisible to `init`/`bootin` at ~1.3 s,
+even though `cat /setting/...` sees the files later; `statfs` `/setting` also reported
+the stale free-cluster count from WBI (365), so filling `/setting` to trigger the
+`dosfsck -Y` branch did not help. Adding `/bin/im.elf` on rootfs failed:
+`dnflasha7`/`dnflasha15` are effectively read-only (`echo > /bin/...` → `EINVAL`), while
+`nflasha*` (`/setting`, `/tmp`) are writable.
+
+The WBI is the static stock 3.21 snapshot (6 sampled 4 KB blocks of `nflasha5` match the
+local firmware; `/system/initrd.img` md5 `9d2567ea…`, `/sbin/init` md5 `95d4544e…`).
+Trying to force a fresh NAND read by zeroing the first WBI sector (what the factory
+`ud_wbi_drop.elf` does: `dd if=/dev/zero of=/dev/nflasha5 bs=512 count=1`) **bricked
+this body's boot**: after `OFF/ON` the screen stays black, there is no network and no USB
+enumeration (even after swapping cables), and the switch only responds after removing
+the battery; nothing happened after 2–3 min (the full 15 min was not awaited). **Do not
+repeat the WBI drop without a ready SWD/recovery path.**
+
+**Recovery state (2026-12-15).** The first 512 B of `nflasha5` are zero; the rest of the
+WBI is untouched. Copy of the first 4 KB of the stock header: `/tmp/wbi_head4k.bin` on
+the camera (if `/tmp` survived) and `/tmp/opencode/wbi_head4k_stock.bin` on the host,
+md5 `8af74a6069f8f87d773cc6281a709be2` (identical to the local firmware `nflasha5`).
+On `/setting`: `mode/dmode` = `2`, `env.txt` = `PATH=/tmp:...` + `TWEAKBOOT=1`/
+`TESTHOOK=1`/`EARLYHOOK=1`, no `fill.bin`; on `/tmp`: `im.elf` = earlypatch (md5
+`b07ae5c6334ceaca14987e69312d8fe5`), no `earlypatch.log`. Nothing was flashed to
+`nflasha3/7/15/16`; `initrd.img` and `/sbin/init` are stock.
+
+**Recovery.** With no working Linux, the only documented path is **SWD** on pads
+`R4911` (SWCLK) / `R4912` (SWDIO) + ground on the BIONZ side: OpenOCD/CMSIS-DAP halts
+Loader3 and sets `r0=0` at `chk updater` (`0xc01f15c0`, equivalent to `\updater\mode`
+existing), selecting BootMode 3 (`0xc01f1e16`) and loading the factory updater from
+`nflasha1` (`0xc01f1378`); the camera enumerates as `054c:03e2`. Then
+`pmca-console updatershell -m ILCE-6000` can restore the first 4 KB of `/dev/nflasha5`
+from the copy (or install official firmware via PMCA) and clean up
+`/setting/mode/dmode`, `/setting/env.txt`, `/tmp/im.elf`. Materials in this repo:
+`tools/recovery/` (`README.md`, `r48_updater_swd.cfg`, `wbi_head4k_stock.bin`). Plan
+and script: `nicolvus/a6000-fw-decomp` — `analysis/e26-recovery/r48_updater_swd.cfg`,
+`docs/capture/e26-r48-plan-recuperacion-actualizador-swd.md`,
+`docs/capture/e26-r49-cierre-recuperacion-326.md`. After recovery the `dmode`/`env.txt`
+hook should work against fresh NAND; `earlypatch` has not yet been run on the camera, so
+test it first. A clean permanent USB Power Supply mode (data disconnected like the
+A6300) remains the separate porting work in §6.
 
 ## 5. Emulator [E]
 
@@ -320,7 +373,8 @@ For streaming the camera can run from USB **without flashing** with the order in
 (`0x02 0x0a 0x00`, non-charging, limit 1500 mA); the helper in §4.5 re-applies it at boot
 and suppresses the A6000 USB mode screen on hot-plug. The current tested recipe is: boot
 without USB, wait for Wi-Fi/helper, then plug USB (§4.5); boot with USB already connected
-still needs the deferred early-boot hook. A **dummy NP-FW50** (Sony AC-PW20 or a USB-C PD
+still needs an early-boot hook (the body is awaiting SWD recovery after the WBI incident,
+§4.5). A **dummy NP-FW50** (Sony AC-PW20 or a USB-C PD
 dummy) avoids the USB stack and the mode screen entirely. A charger also adds Wi-Fi
 latency (15 → 137 ms average ping in one measurement).
 
