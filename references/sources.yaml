@@ -31,6 +31,20 @@ sources:
     how_to_get: "iFixit document archive / photo-parts.com.ua"
     redistributed: false
 
+  - id: sony-sy1028-board-photos
+    grade: B
+    kind: photo
+    name: "Sony A6000 SY-1028 board photos (both sides)"
+    urls:
+      side_a_chips: "https://photo-parts.com.ua/parts//IMG_STORE/Sony%20A6000%20PCB/Sony%20A6000_pcb.jpg"
+      side_b_connectors: "https://photo-parts.com.ua/parts//IMG_STORE/Sony%20A6000%20PCB/Sony%20A6000_pcb_1.jpg"
+    note: "Stock board photos; show fitted components and the CN4906/R4911/R4912 footprints.
+      Side A shows IC6200 CXD90027GF and IC6000 CXD90014; side B shows IC5700 MB9AF004BGL and
+      CN4001/CN9000. Both photos are rotated 180 deg relative to service-manual pages 50-51
+      (sheets 6-38/6-39). Representative unit: do not infer the fitted population of a
+      specific camera; see docs/16 section 3.4."
+    redistributed: false
+
   - id: sony-sm-a6300
     grade: A
     kind: service-manual
