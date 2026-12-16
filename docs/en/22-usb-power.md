@@ -14,7 +14,8 @@ machine. `[HW]` = physical camera, `[E]` = emulator, `[S]` = files.
 > and switches the OZ8072 power path on without flashing (§4.4) `[HW]`. A RAM-patch helper
 > re-applies it after boot and suppresses the USB mode screen on hot-plug (§4.5) `[HW]`;
 > booting with the cable already connected still needs an early-boot hook — the attempt
-> to bypass the WBI snapshot lost boot and is awaiting SWD recovery (§4.5).
+> to bypass the WBI snapshot lost boot; it was recovered on 2026-12-16 via SWD and the
+> WBI header restore (§4.5, `tools/recovery/README.md`).
 
 ## 1. What the feature does
 
@@ -278,30 +279,42 @@ enumeration (even after swapping cables), and the switch only responds after rem
 the battery; nothing happened after 2–3 min (the full 15 min was not awaited). **Do not
 repeat the WBI drop without a ready SWD/recovery path.**
 
-**Recovery state (2026-12-15).** The first 512 B of `nflasha5` are zero; the rest of the
-WBI is untouched. Copy of the first 4 KB of the stock header: `/tmp/wbi_head4k.bin` on
-the camera (if `/tmp` survived) and `/tmp/opencode/wbi_head4k_stock.bin` on the host,
-md5 `8af74a6069f8f87d773cc6281a709be2` (identical to the local firmware `nflasha5`).
+**State on the incident day (2026-12-15).** The first 512 B of `nflasha5` are zero; the
+rest of the WBI is untouched. Copy of the first 4 KB of the stock header:
+`/tmp/wbi_head4k.bin` on the camera (if `/tmp` survived) and
+`/tmp/opencode/wbi_head4k_stock.bin` on the host, md5
+`8af74a6069f8f87d773cc6281a709be2` (identical to the local firmware `nflasha5`).
 On `/setting`: `mode/dmode` = `2`, `env.txt` = `PATH=/tmp:...` + `TWEAKBOOT=1`/
 `TESTHOOK=1`/`EARLYHOOK=1`, no `fill.bin`; on `/tmp`: `im.elf` = earlypatch (md5
 `b07ae5c6334ceaca14987e69312d8fe5`), no `earlypatch.log`. Nothing was flashed to
 `nflasha3/7/15/16`; `initrd.img` and `/sbin/init` are stock.
 
-**Recovery.** With no working Linux, the only documented path is **SWD** on pads
-`R4911` (SWCLK) / `R4912` (SWDIO) + ground on the BIONZ side: OpenOCD/CMSIS-DAP halts
-Loader3 and sets `r0=0` at `chk updater` (`0xc01f15c0`, equivalent to `\updater\mode`
-existing), selecting BootMode 3 (`0xc01f1e16`) and loading the factory updater from
-`nflasha1` (`0xc01f1378`); the camera enumerates as `054c:03e2`. Then
-`pmca-console updatershell -m ILCE-6000` can restore the first 4 KB of `/dev/nflasha5`
-from the copy (or install official firmware via PMCA) and clean up
-`/setting/mode/dmode`, `/setting/env.txt`, `/tmp/im.elf`. Materials in this repo:
-`tools/recovery/` (`README.md`, `r48_updater_swd.cfg`, `wbi_head4k_stock.bin`). Plan
-and script: `nicolvus/a6000-fw-decomp` — `analysis/e26-recovery/r48_updater_swd.cfg`,
+**Recovery completed (2026-12-16).** With no working Linux, the only path is **SWD** on
+pads `R4911` (SWCLK) / `R4912` (SWDIO) + ground on the BIONZ side. An RP2040-Zero with
+`debugprobe_on_pico.uf2` v2.3.1 (`2e8a:000c`, CMSIS-DAP) and OpenOCD 0.12.0 on the
+zimaboard were used; `tools/recovery/r48_updater_swd.cfg` halted Loader3 and set `r0=0` at
+`chk updater` (`0xc01f15c0`, equivalent to `\updater\mode` existing), selecting BootMode 3
+(`0xc01f1e16`) and entering the factory updater from `nflasha1` (`0xc01f1378`) — the log
+ended with `FIN: actualizador en marcha; sonda en reposo` (no NAND write). After connecting
+USB the camera enumerated as `054c:03e2`. In `pmca-console updatershell -m ILCE-6000` (via
+`sudo`) `wbi_head4k_stock.bin` was pushed to `/tmp_updater/wbi_head4k.bin`, and in the
+remote ash `dd if=/tmp_updater/wbi_head4k.bin of=/dev/nflasha5 bs=4096 count=1` + `sync`
+was run; reading the first 4 KB of NAND gave md5 `8af74a6069f8f87d773cc6281a709be2`.
+`/setting/mode/dmode` and `/setting/env.txt` were removed, the shell was exited and after a
+power cycle the camera booted normally: `lsusb` shows `054c:08b7 Sony Corp. ILCE-6000 (aka
+Alpha-6000) in MTP mode`, and `pmca-console info` responds (firmware 3.21, product code
+`0032826830`, lens detected). Only the first 4096 B of `nflasha5` were written;
+`nflasha3/7/15/16` stayed untouched. Full step-by-step procedure, logs and pitfalls:
+`tools/recovery/README.md`; materials: `r48_updater_swd.cfg`, `wbi_head4k_stock.bin`,
+`swd_soldering_points.svg`/`.png`. Plan and script: `nicolvus/a6000-fw-decomp` —
+`analysis/e26-recovery/r48_updater_swd.cfg`,
 `docs/capture/e26-r48-plan-recuperacion-actualizador-swd.md`,
-`docs/capture/e26-r49-cierre-recuperacion-326.md`. After recovery the `dmode`/`env.txt`
-hook should work against fresh NAND; `earlypatch` has not yet been run on the camera, so
-test it first. A clean permanent USB Power Supply mode (data disconnected like the
-A6300) remains the separate porting work in §6.
+`docs/capture/e26-r49-cierre-recuperacion-326.md`.
+
+The original problem remains: the `dmode`/`env.txt` hook still needs a fresh WBI or another
+route because the WBI snapshot carries a stale FAT page for `/setting`; `earlypatch` has not
+yet been run on the camera, so test it first. A clean permanent USB Power Supply mode (data
+disconnected like the A6300) remains the separate porting work in §6.
 
 ## 5. Emulator [E]
 
