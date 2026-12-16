@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1160" viewBox="0 0 1600 1160">
+  <defs>
+    <style>
+      text { font-family: "DejaVu Sans", Arial, sans-serif; fill: #17202a; }
+      .title { font-size: 27px; font-weight: 700; }
+      .subtitle { font-size: 16px; fill: #4a5563; }
+      .box-title { font-size: 20px; font-weight: 700; }
+      .label { font-size: 18px; }
+      .small { font-size: 15px; }
+      .tiny { font-size: 13px; }
+      .wire { stroke: #1f2933; stroke-width: 3; fill: none; }
+      .branch { stroke: #7b8794; stroke-width: 2; fill: none; }
+      .comp { fill: #ffffff; stroke: #1f2933; stroke-width: 2.5; }
+      .chip { fill: #eef4fa; stroke: #2c3e50; stroke-width: 3; }
+      .conn { fill: #f7f9fb; stroke: #2c3e50; stroke-width: 3; }
+      .note { fill: #fcfcfd; stroke: #aab4bf; stroke-width: 1.5; }
+      .ptA { fill: #d9f5e5; stroke: #0a7f3f; stroke-width: 4; }
+      .ptC { fill: #fff0d8; stroke: #b45f06; stroke-width: 4; }
+      .ptG { fill: #e3f0ff; stroke: #1565c0; stroke-width: 4; }
+      .ptB { fill: #ffffff; stroke: #7b8794; stroke-width: 2.5; }
+      .lblA { fill: #0a7f3f; font-size: 22px; font-weight: 700; }
+      .lblC { fill: #b45f06; font-size: 22px; font-weight: 700; }
+      .lblG { fill: #1565c0; font-size: 22px; font-weight: 700; }
+      .lblB { fill: #66727f; font-size: 16px; font-weight: 700; }
+      .xx { fill: #b71c1c; font-size: 14px; font-weight: 700; }
+      .rule { stroke: #d5dbe1; stroke-width: 1; }
+    </style>
+  </defs>
+
+  <rect width="1600" height="1160" fill="#ffffff"/>
+
+  <!-- Heading -->
+  <text x="60" y="46" class="title">SY-1028 / IC6000 (BIONZ X, CXD90014) — punkty lutowania SWD</text>
+  <text x="60" y="76" class="subtitle">Uproszczony fragment schematu wg SERVICE MANUAL LEVEL 3, ark. 6-26 (PDF s. 38) i ark. 6-14 (s. 26). Rysunek poglądowy — położenie padów na płycie potwierdź ciągłością.</text>
+
+  <!-- BIONZ IC6000 -->
+  <rect x="60" y="135" width="280" height="340" rx="10" class="chip"/>
+  <text x="85" y="175" class="box-title">IC6000 — BIONZ X</text>
+  <text x="85" y="200" class="label">CXD90014 (strona A)</text>
+  <line x1="85" y1="216" x2="315" y2="216" class="rule"/>
+
+  <text x="88" y="274" class="label">W25  SWCLK</text>
+  <circle cx="326" cy="268" r="7" fill="#2c3e50"/>
+  <text x="88" y="394" class="label">W26  SWDIO</text>
+  <circle cx="326" cy="388" r="7" fill="#2c3e50"/>
+
+  <!-- SWCLK net -->
+  <line x1="333" y1="268" x2="440" y2="268" class="wire"/>
+  <rect x="455" y="256" width="90" height="24" class="comp"/>
+  <line x1="440" y1="268" x2="455" y2="268" class="wire"/>
+  <line x1="545" y1="268" x2="560" y2="268" class="wire"/>
+  <line x1="560" y1="268" x2="1110" y2="268" class="wire"/>
+  <text x="462" y="224" class="label">R4911</text>
+  <text x="479" y="244" class="xx">XX</text>
+
+  <!-- SWDIO net -->
+  <line x1="333" y1="388" x2="440" y2="388" class="wire"/>
+  <rect x="455" y="376" width="90" height="24" class="comp"/>
+  <line x1="440" y1="388" x2="455" y2="388" class="wire"/>
+  <line x1="545" y1="388" x2="560" y2="388" class="wire"/>
+  <line x1="560" y1="388" x2="1110" y2="388" class="wire"/>
+  <text x="462" y="438" class="label">R4912</text>
+  <text x="479" y="458" class="xx">XX</text>
+
+  <!-- Preferred pads A1/A2 -->
+  <circle cx="440" cy="268" r="15" class="ptA"/>
+  <text x="386" y="238" class="lblA">A1</text>
+  <circle cx="440" cy="388" r="15" class="ptA"/>
+  <text x="386" y="438" class="lblA">A2</text>
+
+  <!-- Opposite pads B1/B2 -->
+  <circle cx="560" cy="268" r="10" class="ptB"/>
+  <text x="566" y="243" class="lblB">B1</text>
+  <circle cx="560" cy="388" r="10" class="ptB"/>
+  <text x="566" y="424" class="lblB">B2</text>
+
+  <!-- CN4906 -->
+  <rect x="1110" y="135" width="410" height="595" rx="10" class="conn"/>
+  <text x="1140" y="174" class="box-title">CN4906 — 18 pinów (XX)</text>
+  <text x="1140" y="199" class="small">footprint serwisowy, tylko pady</text>
+  <line x1="1135" y1="216" x2="1495" y2="216" class="rule"/>
+
+  <text x="1140" y="276" class="label">11  TCK(SWCLK)</text>
+  <text x="1140" y="396" class="label">12  TMS(SWDIO)</text>
+  <line x1="1135" y1="440" x2="1495" y2="440" class="rule"/>
+  <text x="1140" y="628" class="label">16, 17, 18  REG_GND</text>
+  <text x="1140" y="676" class="small">(pin 1 = REG_GND — też można użyć)</text>
+
+  <!-- Alternative pads C1/C2 at CN4906 pins 11/12 -->
+  <circle cx="1110" cy="268" r="16" class="ptC"/>
+  <text x="1038" y="228" class="lblC">C1</text>
+  <circle cx="1110" cy="388" r="16" class="ptC"/>
+  <text x="1038" y="454" class="lblC">C2</text>
+
+  <!-- Ground pad G and symbol -->
+  <line x1="1110" y1="620" x2="1010" y2="620" class="wire"/>
+  <line x1="1010" y1="620" x2="1010" y2="632" class="wire"/>
+  <line x1="984" y1="632" x2="1036" y2="632" class="wire"/>
+  <line x1="992" y1="642" x2="1028" y2="642" class="wire"/>
+  <line x1="1001" y1="652" x2="1019" y2="652" class="wire"/>
+  <text x="958" y="684" class="small">GND</text>
+  <circle cx="1110" cy="620" r="17" class="ptG"/>
+  <text x="1038" y="600" class="lblG">G</text>
+
+  <!-- Darwin branch note -->
+  <rect x="60" y="510" width="960" height="215" rx="10" class="note"/>
+  <text x="85" y="545" class="box-title">Gałąź Darwina (IC5700, druga strona płyty) — zostawić puste</text>
+  <text x="85" y="580" class="small">Węzeł CN4906 pin 11 łączy się przez R4915 z TCK_DWN, a pin 12 przez R4916 z TMS_DWN (IC5700, MB9AF004BGL).</text>
+
+  <line x1="110" y1="626" x2="310" y2="626" class="branch"/>
+  <rect x="310" y="614" width="80" height="24" class="comp"/>
+  <line x1="390" y1="626" x2="700" y2="626" class="branch"/>
+  <text x="326" y="605" class="small">R4915</text>
+  <text x="344" y="660" class="xx">XX</text>
+  <text x="110" y="612" class="small">TCK_DWN (Darwin)</text>
+  <text x="710" y="631" class="small">← wspólny węzeł z pinem 11</text>
+
+  <line x1="110" y1="680" x2="310" y2="680" class="branch"/>
+  <rect x="310" y="668" width="80" height="24" class="comp"/>
+  <line x1="390" y1="680" x2="700" y2="680" class="branch"/>
+  <text x="326" y="710" class="small">R4916</text>
+  <text x="400" y="700" class="xx">XX</text>
+  <text x="110" y="666" class="small">TMS_DWN (Darwin)</text>
+  <text x="710" y="685" class="small">← wspólny węzeł z pinem 12</text>
+
+  <!-- Legend / instructions -->
+  <rect x="60" y="750" width="1460" height="365" rx="10" class="note"/>
+  <text x="85" y="790" class="box-title">PUNKTY LUTOWANIA — LEGENDA I PROCEDURA</text>
+  <line x1="85" y1="806" x2="1495" y2="806" class="rule"/>
+
+  <!-- Column 1 -->
+  <text x="85" y="840" class="box-title" style="font-size:17px;">Punkty</text>
+
+  <circle cx="100" cy="868" r="11" class="ptA"/>
+  <text x="122" y="874" class="small"><tspan style="font-weight:700;fill:#0a7f3f;">A1</tspan> — pad R4911 od strony BIONZ = SWCLK (kulka W25)</text>
+  <circle cx="100" cy="900" r="11" class="ptA"/>
+  <text x="122" y="906" class="small"><tspan style="font-weight:700;fill:#0a7f3f;">A2</tspan> — pad R4912 od strony BIONZ = SWDIO (kulka W26)</text>
+
+  <circle cx="100" cy="936" r="11" class="ptC"/>
+  <text x="122" y="942" class="small"><tspan style="font-weight:700;fill:#b45f06;">C1</tspan> — CN4906 pin 11 (tylko po wlutowaniu 0 Ω w R4911)</text>
+  <circle cx="100" cy="968" r="11" class="ptC"/>
+  <text x="122" y="974" class="small"><tspan style="font-weight:700;fill:#b45f06;">C2</tspan> — CN4906 pin 12 (tylko po wlutowaniu 0 Ω w R4912)</text>
+
+  <circle cx="100" cy="1004" r="11" class="ptG"/>
+  <text x="122" y="1010" class="small"><tspan style="font-weight:700;fill:#1565c0;">G</tspan> — CN4906 piny 16/17/18 (lub 1) = REG_GND</text>
+
+  <circle cx="100" cy="1040" r="8" class="ptB"/>
+  <text x="122" y="1046" class="tiny"><tspan style="font-weight:700;fill:#66727f;">B1/B2</tspan> — przeciwne pady R4911/R4912 (bez 0 Ω nie łączą z BIONZ)</text>
+
+  <text x="122" y="1082" class="tiny">GND: może też być inny punkt REG_GND (zmierz ciągłość).</text>
+
+  <!-- Column 2 -->
+  <line x1="635" y1="820" x2="635" y2="1095" class="rule"/>
+  <text x="660" y="840" class="box-title" style="font-size:17px;">Dwie opcje połączenia</text>
+  <text x="660" y="872" class="small"><tspan style="font-weight:700;fill:#0a7f3f;">5a — preferowana (bez rezystorów):</tspan></text>
+  <text x="660" y="896" class="small">lutuj drut Cu 0,1–0,2 mm do A1 (SWCLK), A2 (SWDIO) i G (GND).</text>
+  <text x="660" y="918" class="small">R4911, R4912, R4915, R4916 pozostają puste.</text>
+
+  <text x="660" y="956" class="small"><tspan style="font-weight:700;fill:#b45f06;">5b — przez CN4906 (po wlutowaniu zworek):</tspan></text>
+  <text x="660" y="980" class="small">wlutuj 0 Ω w R4911 i R4912 (gdy brak: 22 Ω, max 47 Ω),</text>
+  <text x="660" y="1002" class="small">potem lutuj do C1 (pin 11), C2 (pin 12) i G (GND).</text>
+
+  <text x="660" y="1040" class="tiny">Rezystory: oba takie same, 0402 lub 0603 — zmierz rozstaw padów; 1/16 W.</text>
+  <text x="660" y="1062" class="tiny">R4915/R4916 zostaw puste — inaczej SWD trafia też na TCK/TMS Darwina.</text>
+  <text x="660" y="1094" class="small" style="font-weight:700;">CN4001 (micro/Multi-USB) nie ma SWD — nie lutuj tam.</text>
+
+  <!-- Column 3 -->
+  <line x1="1160" y1="820" x2="1160" y2="1095" class="rule"/>
+  <text x="1182" y="840" class="box-title" style="font-size:17px;">Bezpieczeństwo i weryfikacja</text>
+  <text x="1182" y="870" class="tiny" style="font-size:13px;">• Logika 3,15 V; zmierzone 3,09 V</text>
+  <text x="1182" y="889" class="tiny" style="font-size:13px;">  na R4911/R4912.</text>
+  <text x="1182" y="910" class="tiny" style="font-size:13px;">• Nie podawaj 5 V na SWD; sonda 3,3 V</text>
+  <text x="1182" y="929" class="tiny" style="font-size:13px;">  lub VTref.</text>
+  <text x="1182" y="950" class="tiny" style="font-size:13px;">• Lutuj przy wyłączonym aparacie, bez</text>
+  <text x="1182" y="969" class="tiny" style="font-size:13px;">  baterii; ESD.</text>
+  <text x="1182" y="990" class="tiny" style="font-size:13px;">• Ciągłość: A1↔W25, A2↔W26,</text>
+  <text x="1182" y="1009" class="tiny" style="font-size:13px;">  C1↔pin 11, C2↔pin 12, G↔masa.</text>
+  <text x="1182" y="1030" class="tiny" style="font-size:13px;">• Po lutowaniu: ~3,0–3,3 V w spoczynku.</text>
+  <text x="1182" y="1051" class="tiny" style="font-size:13px;">• Sonda SWD: najpierw GND, potem</text>
+  <text x="1182" y="1070" class="tiny" style="font-size:13px;">  SWCLK/SWDIO.</text>
+  <text x="1182" y="1094" class="tiny" style="font-size:12px;">Schemat: ark. 6-26 s. 38; ark. 6-14 s. 26.</text>
+</svg>
