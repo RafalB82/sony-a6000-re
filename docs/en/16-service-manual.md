@@ -10,6 +10,14 @@ it, not a copy.
 > (iFixit archive; a hash-identical copy at photo-parts.com.ua). **Not redistributed here** —
 > the page numbers below are the map. Every pin table here was re-read from the PDF with
 > `pdftotext -bbox` (word coordinates), not from OCR of a screenshot.
+>
+> **Board photos (orientation aid).** `photo-parts.com.ua` also hosts photos of both
+> `SY-1028` sides: [the IC6000/IC6200 side](https://photo-parts.com.ua/parts//IMG_STORE/Sony%20A6000%20PCB/Sony%20A6000_pcb.jpg)
+> and [the IC5700/CN4001 side](https://photo-parts.com.ua/parts//IMG_STORE/Sony%20A6000%20PCB/Sony%20A6000_pcb_1.jpg).
+> They show the physical placement and fitted parts, but are stock photos (not our unit)
+> and not sharp enough to read the small designators — confirm details against the service
+> manual, a loupe and continuity measurements. Both are rotated 180° relative to the
+> board views on PDF pages 50–51.
 
 ## 1. How to read it
 
@@ -102,6 +110,22 @@ the power MCU.
 
 So the BootROM serial line does reach the Multi terminal as a *documented intention* only:
 both series resistors are not fitted.
+
+### 3.4 `SY-1028` board photos — where to look
+
+- **IC6000/IC6200 side** ([photo](https://photo-parts.com.ua/parts//IMG_STORE/Sony%20A6000%20PCB/Sony%20A6000_pcb.jpg)):
+  `IC6200` (`CXD90027GF`) on the left, `IC6000` (`CXD90014`) on the right. Near the right
+  edge, beside the elongated board slot, there is the row of unpopulated `CN4906` pads
+  (18 pins) and next to it the cluster of unpopulated 0402 footprints: `R4911`, `R4912`,
+  `R4913`, `R4915`, `R4916`, `R4917`. This is the side needed for BIONZ SWD (see
+  §3.1/§3.2).
+- **IC5700/CN4001 side** ([photo](https://photo-parts.com.ua/parts//IMG_STORE/Sony%20A6000%20PCB/Sony%20A6000_pcb_1.jpg)):
+  `IC5700` (`MB9AF004BGL`, Darwin) and, at the edge, `CN4001` (Multi/Micro-USB) and
+  `CN9000` (HDMI). `CN4906` and the SWD pads are on the other side.
+
+The photos are rotated 180° relative to the PDF board views (pages 50–51 / sheets
+6-38–6-39). They show actual fitted parts, but are a stock unit — confirm the population
+of our own body (especially `XX`) on the board.
 
 ## 4. BIONZ ↔ Darwin: the links that carry the shutter protocol
 

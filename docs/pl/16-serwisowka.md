@@ -10,6 +10,14 @@ kopią dokumentu.
 > (archiwum iFixit; identyczna kopia na photo-parts.com.ua). **Nie jest redystrybuowany** —
 > numery stron poniżej to mapa. Każda tabela pinów została odczytana z PDF-a przez
 > `pdftotext -bbox` (współrzędne słów), nie OCR-em ze zrzutu ekranu.
+>
+> **Zdjęcia płyty (pomoc orientacyjna).** `photo-parts.com.ua` udostępnia też zdjęcia
+> obu stron `SY-1028`: [strona z IC6000/IC6200](https://photo-parts.com.ua/parts//IMG_STORE/Sony%20A6000%20PCB/Sony%20A6000_pcb.jpg)
+> i [strona z IC5700/CN4001](https://photo-parts.com.ua/parts//IMG_STORE/Sony%20A6000%20PCB/Sony%20A6000_pcb_1.jpg).
+> Pokazują fizyczne rozmieszczenie układów i wlutowanych elementów, ale są to zdjęcia
+> stockowe (nie naszego egzemplarza) i nie rozdzielczości wystarczającej do odczytu
+> drobnych oznaczeń — szczegóły i tak trzeba potwierdzić w serwisówce, lupą i pomiarem
+> ciągłości. Oba są obrócone o 180° względem rysunków płytki na stronach 50–51.
 
 ## 1. Jak to czytać
 
@@ -104,6 +112,21 @@ zakłócać MCU zasilania.
 
 Czyli linia szeregowa BootROM dociera do terminala Multi wyłącznie jako **deklaracja
 w schemacie**: oba rezystory szeregowe nie są montowane.
+
+### 3.4 Zdjęcia płyty `SY-1028` — gdzie czego szukać
+
+- **Strona z IC6000/IC6200** ([zdjęcie](https://photo-parts.com.ua/parts//IMG_STORE/Sony%20A6000%20PCB/Sony%20A6000_pcb.jpg)):
+  po lewej `IC6200` (`CXD90027GF`), po prawej `IC6000` (`CXD90014`). Przy prawym brzegu,
+  obok podłużnego wycięcia płyty, widać rząd nieobsadzonych padów `CN4906` (18 pinów) oraz
+  tuż obok klaster nieobsadzonych 0402: `R4911`, `R4912`, `R4913`, `R4915`, `R4916`,
+  `R4917`. To ta strona jest potrzebna do SWD BIONZ (połączenia z #3.1/#3.2).
+- **Strona z IC5700/CN4001** ([zdjęcie](https://photo-parts.com.ua/parts//IMG_STORE/Sony%20A6000%20PCB/Sony%20A6000_pcb_1.jpg)):
+  `IC5700` (`MB9AF004BGL`, Darwin) oraz przy krawędzi `CN4001` (Multi/Micro-USB) i
+  `CN9000` (HDMI). `CN4906` i pady SWD są po drugiej stronie płytki.
+
+Zdjęcia są obrócone o 180° względem widoków płytki z PDF (strony 50–51 / arkusze
+6-38–6-39). Pokazują realnie wlutowane elementy, ale to egzemplarz stockowy — obsadę
+naszej sztuki (zwłaszcza `XX`) trzeba potwierdzić na miejscu.
 
 ## 4. BIONZ ↔ Darwin: łącza, którymi idzie protokół migawki
 
