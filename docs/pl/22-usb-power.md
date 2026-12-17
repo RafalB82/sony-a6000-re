@@ -14,7 +14,8 @@ Zmierzone na A6000 3.21, A6300 2.01 i A6500 1.06 oraz na maszynie QEMU `sony-a60
 > `USB_CHG_IC_SET` i włącza ścieżkę zasilania OZ8072 bez flashowania (§4.4) `[HW]`.
 > Helper z patchem RAM ponawia go po starcie i pomija ekran trybu USB przy hot-plugu
 > (§4.5) `[HW]`; boot z już podłączonym kablem nadal wymaga hooka wczesnego bootu —
-> próba ominięcia migawki WBI zakończyła się utratą bootu i czeka na odzysk SWD (§4.5).
+> próba ominięcia migawki WBI zakończyła się utratą bootu, odzyskaną 2026-12-16 przez SWD
+> i przywrócenie nagłówka WBI (§4.5, `tools/recovery/README.md`).
 
 ## 1. Co robi ta funkcja
 
@@ -251,6 +252,14 @@ Obecny działający sposób to więc **boot bez kabla, potem podłączenie po st
 Bateria musi mieć dość ładunku na boot; przy wyłączonym aparacie ładowanie z USB działa
 (~1,5 A).
 
+**Weryfikacja SWD (2026-12-17).** Ten sam zestaw 5 słów nałożono bezpośrednio w RAM
+przez SWD (`tools/recovery/swd_usbpatch.cfg`, tylko CPU0 + `ICIALLUIS`, bez zapisu NAND)
+na aparacie w normalnym UI z odłączonym kablem: po podłączeniu kabla ekran USB się nie
+pojawił, aparat został w normalnym UI i reagował; host nie enumerował MTP. Patch nałożony
+przy aktywnej sesji MTP i odłączenie kabla zawiesiło UI/USB (stock przywrócony przez SWD,
+potem reset). Szczegóły, log i ograniczenie watchdoga (nie trzymać 4 rdzeni zatrzymanych
+długo): `tools/recovery/STAGE1A_USB_PATCH.md`.
+
 **Wczesny hook, WBI i incydent 2026-12-15.** Żeby obsłużyć boot z już podłączonym
 kablem, jądro trzeba załatać przed startem `im.elf`. Planowany hook inita przez
 `/setting/mode/dmode` + `/setting/env.txt` zadziałał w QEMU, ale nie na aparacie:
@@ -275,7 +284,7 @@ USB (także po zamianie kabla), a przełącznik reaguje dopiero po wyjęciu bate
 2–3 min nic się nie działo (pełnego 15 min nie czekano). **Nie powtarzać dropu WBI bez
 gotowego SWD/odzysku.**
 
-**Stan do odzysku (2026-12-15).** Pierwsze 512 B `nflasha5` = zera; reszta WBI
+**Stan w dniu incydentu (2026-12-15).** Pierwsze 512 B `nflasha5` = zera; reszta WBI
 niezmieniona. Kopia pierwszych 4 KB stockowego nagłówka: `/tmp/wbi_head4k.bin` na
 aparacie (jeśli `/tmp` przetrwał) i `/tmp/opencode/wbi_head4k_stock.bin` na hoście,
 md5 `8af74a6069f8f87d773cc6281a709be2` (identyczna z lokalnym `nflasha5`). W `/setting`:
@@ -284,21 +293,44 @@ brak `fill.bin`; w `/tmp`: `im.elf` = earlypatch (md5
 `b07ae5c6334ceaca14987e69312d8fe5`), brak `earlypatch.log`. Nie flashowano
 `nflasha3/7/15/16`; `initrd.img` i `/sbin/init` są stockowe.
 
-**Odzysk.** Bez działającego Linuksa jedyna udokumentowana droga to **SWD** na padach
-`R4911` (SWCLK) / `R4912` (SWDIO) + masa od strony BIONZ: OpenOCD/CMSIS-DAP zatrzymuje
-Loader3 i przy `chk updater` (`0xc01f15c0`) ustawia `r0=0` (ekwiwalent istnienia
-`\updater\mode`), co wybiera BootMode 3 (`0xc01f1e16`) i ładuje fabryczny updater z
-`nflasha1` (`0xc01f1378`); aparat enumeruje `054c:03e2`. Potem przez
-`pmca-console updatershell -m ILCE-6000` przywrócić pierwsze 4 KB `/dev/nflasha5` z
-kopii (lub zainstalować oficjalny firmware przez PMCA) i wyczyścić
-`/setting/mode/dmode`, `/setting/env.txt`, `/tmp/im.elf`. Materiały w tym repo:
-`tools/recovery/` (`README.md`, `r48_updater_swd.cfg`, `wbi_head4k_stock.bin`). Plan i
-skrypt SWD: `nicolvus/a6000-fw-decomp` — `analysis/e26-recovery/r48_updater_swd.cfg`,
+**Odzysk zakończony (2026-12-16).** Bez działającego Linuksa jedyna droga to **SWD** na
+padach `R4911` (SWCLK) / `R4912` (SWDIO) + masa od strony BIONZ. Użyto RP2040-Zero z
+`debugprobe_on_pico.uf2` v2.3.1 (`2e8a:000c`, CMSIS-DAP) i OpenOCD 0.12.0 na zimaboardzie;
+`tools/recovery/r48_updater_swd.cfg` zatrzymał Loader3 i przy `chk updater` (`0xc01f15c0`)
+ustawił `r0=0` (ekwiwalent istnienia `\updater\mode`), co wybrało BootMode 3 (`0xc01f1e16`)
+i wpisało w fabryczny updater z `nflasha1` (`0xc01f1378`) — log zakończył się
+`FIN: actualizador en marcha; sonda en reposo` (bez zapisu NAND). Po podłączeniu USB aparat
+wystawił `054c:03e2`. W `pmca-console updatershell -m ILCE-6000` (przez `sudo`) wgrano
+`wbi_head4k_stock.bin` do `/tmp_updater/wbi_head4k.bin`, a w remote ash wykonano
+`dd if=/tmp_updater/wbi_head4k.bin of=/dev/nflasha5 bs=4096 count=1` + `sync`; odczyt
+pierwszych 4 KB NAND dał md5 `8af74a6069f8f87d773cc6281a709be2`. Usunięto
+`/setting/mode/dmode` i `/setting/env.txt`, wyszło z shelli i po power cycle aparat
+wystartował normalnie: `lsusb` pokazuje `054c:08b7 Sony Corp. ILCE-6000 (aka Alpha-6000) in
+MTP mode`, a `pmca-console info` odpowiada (firmware 3.21, product code `0032826830`,
+obiektyw wykryty). Zapisano wyłącznie pierwsze 4096 B `nflasha5`; `nflasha3/7/15/16`
+pozostały nietknięte. Pełna procedura krok po kroku, logi i pułapki:
+`tools/recovery/README.md`; materiały: `r48_updater_swd.cfg`, `wbi_head4k_stock.bin`,
+`swd_soldering_points.svg`/`.png`. Plan i skrypt SWD pochodzą z
+`nicolvus/a6000-fw-decomp` — `analysis/e26-recovery/r48_updater_swd.cfg`,
 `docs/capture/e26-r48-plan-recuperacion-actualizador-swd.md`,
-`docs/capture/e26-r49-cierre-recuperacion-326.md`. Po odzysku hook `dmode`/`env.txt`
-powinien działać na czystym NAND; `earlypatch` nie był jeszcze uruchomiony na aparacie,
-więc najpierw trzeba go przetestować. Czysty, trwały tryb USB Power Supply (odcięte dane
-jak w A6300) to nadal osobny port z §6.
+`docs/capture/e26-r49-cierre-recuperacion-326.md`.
+
+**Rozwiązane na aparacie — własny firmware 3.23 (2026-12-17).** Zamiast zależnego od
+`/setting` hooka `dmode`/`env.txt` (którego wczesny widok jest nieświeży w WBI), firmware
+3.23 łata pięć słów tekstu jądra wyciszających zdarzenia ekranu USB i ścieżkę
+`usb_event_add_queue` zarówno w jądrze cold-boot (`nflasha3`), jak i w migawce WBI
+(`nflasha5`), oraz dopisuje `/tmp` do `PATH` inita dla cold-bootu. Warm resume WBI nie
+uruchamia ponownie `init`/`bootin`, więc drugi hook w `enter_state` (po `thaw_processes`
+i `usermodehelper_enable`) uruchamia `/tmp/usbpower.elf` przez
+`call_usermodehelper_setup/exec`; helper wysyła `USB_CHG_IC_SET`. `.dat` wgrano przez
+PMCA (`3.22 → 3.23`, `Done`); SWD potwierdziło żywe załatane słowa i bajty hooka, a aparat
+przeszedł test sprzętowy (normalny UI bez ekranu USB; wyjęcie akumulatora przy włączonym
+aparacie nie zgasiło go — zasilanie z USB). Patch celowo wycisza zdarzenia USB, więc
+aparat nie enumeruje MTP, dopóki stockowe słowa nie zostaną przywrócone w RAM przez SWD
+i kabel nie zostanie przełożony. Build, sumy, instrukcja i oczyszczony obraz `/tmp`
+(`nflasha10-3.23.img`) są w `tools/recovery/STAGE1B_CFW_323.md` oraz wydaniu `fw-3.23`;
+czysty trwały tryb USB Power Supply (odcięte dane jak w A6300) pozostaje osobną pracą
+portową z §6.
 
 ## 5. Emulator [E]
 
