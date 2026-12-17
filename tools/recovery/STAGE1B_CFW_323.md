@@ -63,3 +63,25 @@ Wszystkie artefakty i logi leżą poza repozytorium (brak zrzutów NAND w repo):
 Skrypty pomocnicze (poza repo): `/home/rafal/sony-cfw/flash_323.sh`,
 `finish_323.py`, `resume_finish_323.sh`, `build_cfw_323.py`, `warm_hook.S`,
 `usbpower.c`, logi w `/home/rafal/sony-cfw/logs/`.
+
+## Wydanie `fw-3.23`
+
+Wydanie GitHub: <https://github.com/RafalB82/sony-a6000-re/releases/tag/fw-3.23>.
+
+| Asset | SHA-256 | Uwaga |
+|---|---|---|
+| `firmware_packed.dat` | `ca0c6747aa219497388c9842bbc257b338d4def5e8feb68623e98fbb039e2057` | pełny pakiet 3.23 (`nflasha3` + `nflasha5`) |
+| `nflasha10-3.23.img` | `f186903dd0eae152728f1bca77d94332df76be01677a67a3f560829c3c9da5ca` | oczyszczony 5 MiB obraz `/tmp`: tylko `im.elf` (wrapper), `usbpower.elf`, `adjseq.elf` |
+
+Obraz wgrany na tym aparacie podczas wdrożenia (`nflasha10.img`, SHA-256
+`4ecc54c0…c06e40`) był kopią `/tmp` z backupu z dodatkowymi plikami roboczymi; do wydania
+przygotowano oczyszczony `nflasha10-3.23.img` z tymi samymi trzema plikami hooka (bez
+danych użytkownika). Zapis `nflasha10-3.23.img` nadpisuje całą partycję `/tmp` (5 MiB).
+
+**Kolejność instalacji (ważna):** `.dat` 3.23 celowo wycisza USB/MTP, więc `nflasha10`
+trzeba zapisać **przed** wgraniem `.dat` (na stockowym 3.21/3.22 w MTP przez
+`pmca-console updatershell -m ILCE-6000`, `push` obrazu do `/tmp_updater/` i `dd` na
+`/dev/nflasha10`), albo po flashu najpierw odzyskać MTP przez SWD (`MODE=restore`
+stockowych słów USB + przełożenie kabla). Następnie `pmca-console firmware -f
+firmware_packed.dat`. Skrypty na hoście: `flash_323.sh`, `finish_323.py`,
+`resume_finish_323.sh` (poza repo).

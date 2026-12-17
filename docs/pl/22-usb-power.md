@@ -315,10 +315,22 @@ pozostały nietknięte. Pełna procedura krok po kroku, logi i pułapki:
 `docs/capture/e26-r48-plan-recuperacion-actualizador-swd.md`,
 `docs/capture/e26-r49-cierre-recuperacion-326.md`.
 
-Pierwotny problem nie zniknął: hook `dmode`/`env.txt` nadal wymaga świeżego WBI albo
-innej drogi, bo migawka WBI ma starą stronę FAT `/setting`; `earlypatch` nie był jeszcze
-uruchomiony na aparacie, więc najpierw trzeba go przetestować. Czysty, trwały tryb USB
-Power Supply (odcięte dane jak w A6300) to nadal osobny port z §6.
+**Rozwiązane na aparacie — własny firmware 3.23 (2026-12-17).** Zamiast zależnego od
+`/setting` hooka `dmode`/`env.txt` (którego wczesny widok jest nieświeży w WBI), firmware
+3.23 łata pięć słów tekstu jądra wyciszających zdarzenia ekranu USB i ścieżkę
+`usb_event_add_queue` zarówno w jądrze cold-boot (`nflasha3`), jak i w migawce WBI
+(`nflasha5`), oraz dopisuje `/tmp` do `PATH` inita dla cold-bootu. Warm resume WBI nie
+uruchamia ponownie `init`/`bootin`, więc drugi hook w `enter_state` (po `thaw_processes`
+i `usermodehelper_enable`) uruchamia `/tmp/usbpower.elf` przez
+`call_usermodehelper_setup/exec`; helper wysyła `USB_CHG_IC_SET`. `.dat` wgrano przez
+PMCA (`3.22 → 3.23`, `Done`); SWD potwierdziło żywe załatane słowa i bajty hooka, a aparat
+przeszedł test sprzętowy (normalny UI bez ekranu USB; wyjęcie akumulatora przy włączonym
+aparacie nie zgasiło go — zasilanie z USB). Patch celowo wycisza zdarzenia USB, więc
+aparat nie enumeruje MTP, dopóki stockowe słowa nie zostaną przywrócone w RAM przez SWD
+i kabel nie zostanie przełożony. Build, sumy, instrukcja i oczyszczony obraz `/tmp`
+(`nflasha10-3.23.img`) są w `tools/recovery/STAGE1B_CFW_323.md` oraz wydaniu `fw-3.23`;
+czysty trwały tryb USB Power Supply (odcięte dane jak w A6300) pozostaje osobną pracą
+portową z §6.
 
 ## 5. Emulator [E]
 

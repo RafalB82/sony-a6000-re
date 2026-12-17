@@ -311,10 +311,21 @@ Alpha-6000) in MTP mode`, and `pmca-console info` responds (firmware 3.21, produ
 `docs/capture/e26-r48-plan-recuperacion-actualizador-swd.md`,
 `docs/capture/e26-r49-cierre-recuperacion-326.md`.
 
-The original problem remains: the `dmode`/`env.txt` hook still needs a fresh WBI or another
-route because the WBI snapshot carries a stale FAT page for `/setting`; `earlypatch` has not
-yet been run on the camera, so test it first. A clean permanent USB Power Supply mode (data
-disconnected like the A6300) remains the separate porting work in §6.
+**Resolved on the camera — custom firmware 3.23 (2026-12-17).** Instead of relying on
+`/setting` (whose early view is stale in WBI), firmware 3.23 patches five kernel text words
+to suppress the USB-screen events and the `usb_event_add_queue` path in both the cold-boot
+kernel (`nflasha3`) and the WBI snapshot (`nflasha5`), and adds `/tmp` to init's `PATH` for
+cold boot. Warm WBI resume does not rerun `init`/`bootin`, so a second hook in `enter_state`
+(after `thaw_processes` and `usermodehelper_enable`) launches `/tmp/usbpower.elf` via
+`call_usermodehelper_setup/exec`; that helper sends `USB_CHG_IC_SET`. The `.dat` was flashed
+with PMCA (`3.22 → 3.23`, `Done`); SWD confirmed the live patched words and hook bytes, and
+the camera passed the hardware test (normal UI, no USB screen; removing the battery while ON
+left it running from USB). Because the patch silences USB events by design, the camera no
+longer enumerates MTP until the stock RAM words are restored via SWD and the cable is
+replugged. Build, hashes, install notes and the sanitized `/tmp` image
+(`nflasha10-3.23.img`) are in `tools/recovery/STAGE1B_CFW_323.md` and release `fw-3.23`; a
+clean permanent USB Power Supply mode (data disconnected like A6300) remains the separate
+porting work in §6.
 
 ## 5. Emulator [E]
 
