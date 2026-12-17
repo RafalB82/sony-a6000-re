@@ -23,6 +23,7 @@ firmware — zapisano wyłącznie pierwsze 4096 B `/dev/nflasha5` przez `dd`.
 | `swd_ram_probe.cfg` | bezpieczny test zapisu RAM przez AP0 na działającym jądrze (zatrzymuje tylko CPU0 na ~50–100 ms; zapis/odczyt/przywrócenie słowa `0x801dac88`, log `FIN RAM RW OK (restored)`) |
 | `swd_usbpatch.cfg` | live patch 5 słów USB-screen w RAM przez SWD (`MODE=patch|restore|status`; zatrzymuje tylko CPU0, ICIALLUIS; **tylko normalny UI bez kabla USB**) |
 | `STAGE1A_USB_PATCH.md` | procedura i wynik testu Stage 1a (hot-plug po patchu RAM; negatywny wynik przy aktywnym MTP; limit watchdoga) |
+| `STAGE1B_CFW_323.md` | wdrożone CFW 3.23: `.dat`, oba hooki (cold PATH + warm `enter_state`), weryfikacja SWD i test USB bez akumulatora |
 | `check_kernel_sites.py` | offline’owa weryfikacja pięciu miejsc w `vmlinux.bin` (SHA-256 `1ad249a2…5053`) i opcjonalne porównanie z logiem SWD (`--swd-log`) |
 
 Na hoście kopia nagłówka leży też w `/tmp/opencode/wbi_head4k_stock.bin` (md5 jak wyżej).
