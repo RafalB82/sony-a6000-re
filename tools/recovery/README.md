@@ -18,6 +18,12 @@ firmware — zapisano wyłącznie pierwsze 4096 B `/dev/nflasha5` przez `dd`.
 | `wbi_head4k_stock.bin` | pierwsze 4096 B stockowego WBI 3.21 (`nflasha5`), md5 `8af74a6069f8f87d773cc6281a709be2` |
 | `r48_updater_swd.cfg` | skrypt OpenOCD (CMSIS-DAP) wymuszający BootMode 3; pochodzi z `nicolvus/a6000-fw-decomp` (`analysis/e26-recovery/r48_updater_swd.cfg`) i **nie zapisuje NAND ani pamięci** — tylko `r0=0` przy `chk updater` |
 | `swd_soldering_points.svg` / `.png` | fragment schematu SWD z punktami lutowania `A1/A2` (pady R4911/R4912 od strony BIONZ), `C1/C2` (CN4906 11/12) i `G` (REG_GND); wg arkuszy 6-26 (s. 38) i 6-14 (s. 26) |
+| `STAGE0_CHECKLIST.md` | checklista Etapu 0: odczyt pięciu miejsc jądra przez SWD, test zapisu/odczytu/przywrócenia jednego słowa RAM, read-only backup partycji przez `updatershell` |
+| `swd_kernel_sites.cfg` | read-only odczyt pięciu adresów jądra 3.21 przez AP0, bez zatrzymywania CPU (`LOGF=/tmp/swd_kernel_sites.log openocd -f ...`) |
+| `swd_ram_probe.cfg` | bezpieczny test zapisu RAM przez AP0 na działającym jądrze (zatrzymuje tylko CPU0 na ~50–100 ms; zapis/odczyt/przywrócenie słowa `0x801dac88`, log `FIN RAM RW OK (restored)`) |
+| `swd_usbpatch.cfg` | live patch 5 słów USB-screen w RAM przez SWD (`MODE=patch|restore|status`; zatrzymuje tylko CPU0, ICIALLUIS; **tylko normalny UI bez kabla USB**) |
+| `STAGE1A_USB_PATCH.md` | procedura i wynik testu Stage 1a (hot-plug po patchu RAM; negatywny wynik przy aktywnym MTP; limit watchdoga) |
+| `check_kernel_sites.py` | offline’owa weryfikacja pięciu miejsc w `vmlinux.bin` (SHA-256 `1ad249a2…5053`) i opcjonalne porównanie z logiem SWD (`--swd-log`) |
 
 Na hoście kopia nagłówka leży też w `/tmp/opencode/wbi_head4k_stock.bin` (md5 jak wyżej).
 Stan przed odzyskiem na aparacie: `/setting/mode/dmode` = `2`, `/setting/env.txt` = `PATH=/tmp:...`

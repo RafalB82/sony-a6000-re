@@ -252,6 +252,14 @@ Obecny działający sposób to więc **boot bez kabla, potem podłączenie po st
 Bateria musi mieć dość ładunku na boot; przy wyłączonym aparacie ładowanie z USB działa
 (~1,5 A).
 
+**Weryfikacja SWD (2026-12-17).** Ten sam zestaw 5 słów nałożono bezpośrednio w RAM
+przez SWD (`tools/recovery/swd_usbpatch.cfg`, tylko CPU0 + `ICIALLUIS`, bez zapisu NAND)
+na aparacie w normalnym UI z odłączonym kablem: po podłączeniu kabla ekran USB się nie
+pojawił, aparat został w normalnym UI i reagował; host nie enumerował MTP. Patch nałożony
+przy aktywnej sesji MTP i odłączenie kabla zawiesiło UI/USB (stock przywrócony przez SWD,
+potem reset). Szczegóły, log i ograniczenie watchdoga (nie trzymać 4 rdzeni zatrzymanych
+długo): `tools/recovery/STAGE1A_USB_PATCH.md`.
+
 **Wczesny hook, WBI i incydent 2026-12-15.** Żeby obsłużyć boot z już podłączonym
 kablem, jądro trzeba załatać przed startem `im.elf`. Planowany hook inita przez
 `/setting/mode/dmode` + `/setting/env.txt` zadziałał w QEMU, ale nie na aparacie:
