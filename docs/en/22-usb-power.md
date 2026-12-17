@@ -427,3 +427,61 @@ The A6300 and A6500 driver files have the same sizes but different hashes; the A
 - The LAN app that exposed the problem: [20](20-lan-control-app.md).
 - Firmware: Sony ILCE-6000 3.21, ILCE-6300 2.01, ILCE-6500 1.06; unpacked with
   `fwtool.py`; A6500 installer extracted with Wine and the `.dat` decrypted as CXD90014.
+
+## 11. Deferred: "USB Power Supply" menu item on the A6000 (2026-12-17)
+
+**Status: DEFERRED; no firmware changes.** Findings and decisions recorded so the
+analysis does not have to be repeated.
+
+**User decisions:**
+- a **separate "USB Power Supply" (On/Off) row on the Setup page, next to "USB
+  Connection"** (A6300-style), not an option inside the "USB Connection" submenu;
+- **Off = ordinary USB mode**: do not force USB power and restore normal USB behaviour
+  (MTP / Mass Storage screen/function);
+- switching may require **turning the camera off and on again**.
+
+**Static findings (A6000 3.21):**
+- **Menu config selection:** `viewUnified2.so` around `0x1641b4` reads Backup
+  `0x01070316`, subtracts 1 and picks one of the roots; for `0x1d` (from the available
+  `Backup.bin`) the root is `0x4c5f60`. Its Setup section is `0x4c5074`, the USB page is
+  object `0x4c4990`, children array `0x4a34f8` (5 entries: `SetupUSBConnection`,
+  `SetupUSBLunSetting`, `SetupLanguage`, `ClockDateTimeSetup`, `ClockAreaSetting`) —
+  **no `USBSupply`**.
+- **Node already present in `CautionConfig.so`:** `cmnViewSettingNodeRootUSBSupply` with
+  `USBSupplyOn` / `USBSupplyOff` children (order On, Off), ProcessId **`0x8c`**; strings
+  `0xef8c` "USB Power Supply", `0xefff`, `0xe153`/`0xe109` On/Off, `0xef43`/`0xf00c`
+  already exist in **all 33 `string_*.uxc` languages** (excluding `_guide`) — no string
+  edits needed.
+- **ProcessId `0x8c` descriptor:** table `D` @ `0x4457d4` → `0x4b5df0`; model `@M084`,
+  write event `2`, key `0x100`, option values On=1 / Off=0; read id `0`, key `0x100`.
+- **Missing on the A6000:** UI has no `CmnViewModelWrpUsbPowerSupplyType` or
+  `PROCDATA_VALUE_USBSUPPLY`; no UPM `PS_BATT_SUPPLY_*` / `k_upm_is_usb_power_supply`
+  and no `usb_darwin.ko` / `usb_buspwr.ko` / `libBusPower.so`. Stock `ModelUsbPower` in
+  `libObj.so` exists, but there is no evidence that choosing On/Off sends
+  `USB_CHG_IC_SET`; the menu node alone is not enough.
+- **Current 3.23:** 5 kernel words suppress USB events (in `nflasha3` and WBI
+  `nflasha5`), cold/warm hooks launch a helper sending `USB_CHG_IC_SET`
+  (`0x02 0x0a 0x00`).
+- **Considered "Off while keeping USB power":** it does not remove the main problem
+  (the 5 stock kernel words still have to be restored conditionally across boot/WBI)
+  and risks exceeding a PC USB port limit (forced 1500 mA limit with MTP/Mass Storage).
+  Therefore Off must **not send `USB_CHG_IC_SET`** and leave USB stock.
+
+**Plan for later:**
+1. `viewUnified2.so`: insert `cmnViewSettingNodeRootUSBSupply` into the active page
+   array `0x4a34f8` (5→6) using `add_menu_entry.py` (new RW `PT_LOAD`, extended
+   `.rel.dyn` + `R_ARM_ABS32`, repoint constructor literal/count for page `0x4c4990`);
+   no `.uxc` or `CautionConfig.so` changes.
+2. Persist the On/Off state (file on `nflasha10`/`/tmp` or Backup/NVRAM field) and read
+   it in both the cold-boot hook and WBI warm-resume path; handle showing the selected
+   value in the menu (stock `@M084` read may not work on the A6000).
+3. Boot logic:
+   - **On:** current 5 patched kernel words + `USB_CHG_IC_SET` (`0x02 0x0a 0x00`);
+   - **Off:** do not send `USB_CHG_IC_SET` and conditionally restore the 5 stock kernel
+     words (e.g. via `/dev/mem` in the helper, as in the method verified in §4.5, or
+     another early mechanism) so VBUS/CID events and MTP/Mass Storage return. Must test
+     a cable already connected at boot (whether restoring the words generates an event
+     or detection must be forced).
+4. After approval: rebuild `/usr` (`nflasha15`) + affected WBI pages (`nflasha5`),
+   `part_image.sum`, bump the version (e.g. 3.24); offline tests first, then camera tests
+   with a USB meter, MTP and SWD recovery ready.

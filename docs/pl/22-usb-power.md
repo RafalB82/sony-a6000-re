@@ -431,3 +431,61 @@ Pliki driverów A6300 i A6500 mają te same rozmiary, ale inne hashe; `vermagic`
 - Aplikacja LAN, która ujawniła problem: [20](20-lan-control-app.md).
 - Firmware: Sony ILCE-6000 3.21, ILCE-6300 2.01, ILCE-6500 1.06; rozpakowane
   `fwtool.py`; installer A6500 wyciągnięty przez Wine, `.dat` odszyfrowany jako CXD90014.
+
+## 11. Odłożone: pozycja „USB Power Supply” w menu A6000 (2026-12-17)
+
+**Status: ODŁOŻONE na późniejszy krok; bez zmian w firmware.** Ustalenia i decyzje
+zapisane, żeby nie powtarzać analizy.
+
+**Decyzje użytkownika:**
+- pozycja ma być **osobnym wierszem „USB Power Supply” (On/Off) na stronie Setup, obok
+  „USB Connection”** (wariant jak w A6300), a nie opcją wewnątrz submenu „USB Connection”;
+- **Off = zwykły tryb USB**: bez wymuszania zasilania z USB i z przywróconym normalnym
+  zachowaniem USB (ekran/obsługa MTP / Mass Storage);
+- przełączanie może wymagać **wyłączenia i ponownego włączenia aparatu**.
+
+**Ustalenia statyczne (A6000 3.21):**
+- **Wybór konfiguracji menu:** `viewUnified2.so` ok. `0x1641b4` czyta Backup
+  `0x01070316`, odejmuje 1 i wybiera jeden z korzeni; dla `0x1d` (wartość z dostępnego
+  `Backup.bin`) korzeń to `0x4c5f60`. W nim sekcja Setup = `0x4c5074`, strona USB =
+  obiekt `0x4c4990`, tablica dzieci `0x4a34f8` (5 pozycji: `SetupUSBConnection`,
+  `SetupUSBLunSetting`, `SetupLanguage`, `ClockDateTimeSetup`, `ClockAreaSetting`) —
+  **brak `USBSupply`**.
+- **Gotowy węzeł w `CautionConfig.so`:** `cmnViewSettingNodeRootUSBSupply` z dziećmi
+  `USBSupplyOn` / `USBSupplyOff` (kolejność On, Off), ProcessId **`0x8c`**; teksty
+  `0xef8c` „USB Power Supply”, `0xefff`, `0xe153`/`0xe109` On/Off, `0xef43`/`0xf00c`
+  są już we **wszystkich 33 językach** `string_*.uxc` (poza `_guide`) — nie trzeba
+  dodawać tekstów.
+- **Descriptor ProcessId `0x8c`:** tabela `D` @ `0x4457d4` → `0x4b5df0`; model `@M084`,
+  zapis event `2`, klucz `0x100`, wartości opcji On=1 / Off=0; odczyt id `0`, klucz
+  `0x100`.
+- **Czego brakuje na A6000:** UI nie ma `CmnViewModelWrpUsbPowerSupplyType` ani
+  `PROCDATA_VALUE_USBSUPPLY`; brak UPM `PS_BATT_SUPPLY_*` / `k_upm_is_usb_power_supply`
+  oraz modułów `usb_darwin.ko` / `usb_buspwr.ko` / `libBusPower.so`. Stockowy
+  `ModelUsbPower` w `libObj.so` istnieje, ale nie ma dowodu, że wybór On/Off wysyła
+  `USB_CHG_IC_SET`; sam węzeł w menu nie wystarczy.
+- **Obecny 3.23:** 5 słów jądra wycisza zdarzenia USB (w `nflasha3` i WBI `nflasha5`),
+  hooki cold/warm uruchamiają helper z `USB_CHG_IC_SET` (`0x02 0x0a 0x00`).
+- **Rozważone „Off z pozostawionym zasilaniem USB”:** nie upraszcza głównego problemu
+  (i tak trzeba warunkowo przywracać 5 stockowych słów jądra przy starcie/WBI), a grozi
+  przekroczeniem limitu portu USB PC (wymuszony limit 1500 mA przy MTP/Mass Storage).
+  Dlatego Off ma **nie wysyłać `USB_CHG_IC_SET`** i zostawić stockowe USB.
+
+**Plan na później:**
+1. `viewUnified2.so`: wstawić `cmnViewSettingNodeRootUSBSupply` do tablicy `0x4a34f8`
+   aktywnej strony (5→6) metodą `add_menu_entry.py` (nowy `PT_LOAD` RW, rozszerzony
+   `.rel.dyn` + `R_ARM_ABS32`, przełączenie literału i `count` konstruktora strony
+   `0x4c4990`); bez zmian `.uxc` i `CautionConfig.so`.
+2. Zapisać trwały stan On/Off (plik na `nflasha10`/`/tmp` albo pole Backup/NVRAM) i
+   odczytywać go w hooku cold-boot oraz warm-resume; ogarnąć wyświetlanie wybranej
+   wartości w menu (stockowy odczyt `@M084` może nie działać na A6000).
+3. Logika rozruchu:
+   - **On:** obecne 5 załatanych słów jądra + `USB_CHG_IC_SET` (`0x02 0x0a 0x00`);
+   - **Off:** nie wysyłać `USB_CHG_IC_SET` i warunkowo przywrócić stockowe 5 słów jądra
+     (m.in. przez `/dev/mem` w helperze, metodą sprawdzoną w §4.5 / albo inne wczesne
+     rozwiązanie), żeby wróciły zdarzenia VBUS/CID i MTP/Mass Storage. Do sprawdzenia
+     przypadek kabla podłączonego już przy starcie (czy po przywróceniu słów zdarzenie
+     zostanie wygenerowane, czy trzeba wymusić wykrycie).
+4. Po zgodzie: przebudować `/usr` (`nflasha15`) + wymagane strony WBI (`nflasha5`),
+   `part_image.sum`, podbić wersję (np. 3.24); najpierw testy offline, potem kamera z
+   miernikiem, MTP i gotowym SWD.
