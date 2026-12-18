@@ -88,10 +88,26 @@ Z społeczności (zweryfikowane diffem menu — `voxivoid/recipe-lab-sony-pmca`)
 | DRO | `0x01070104` + poziom `0x01070775` |
 | Quality: format / JPEG | `0x01070013` (+`0x01070aa9`) / `0x01070014` (+`0x01070aaa`) |
 | **Overlay HDMI (clean HDMI)** | **`0x01070a47`** — `01` = overlay włączony, `00` = czysty obraz |
+| **USB Power Active (fw 3.35)** | **`0x010701d0`** — 1 B, `00` = On, `01` = Off, `attr=0x00` (zapisywalna) |
 
 ID clean-HDMI pochodzi z opisu społeczności dla A5000 (`bk.elf w 0x01070a47 00`).
 Sprawdzone lokalnie: właściwość istnieje w domyślnych A6000, `attr=0x40`, rozmiar 1,
 wartość `01`.
+
+### Zapis a synchronizacja (zweryfikowane na aparacie, 2026-12-18)
+
+`Backup_write()` / `Bkup_Write()` zmieniają obraz Backupu w pamięci jądra: wartość od
+razu widać przez `Backup_read()` i w menu aparatu, ale `/setting/Backup.bin` jest
+zapisywany dopiero przez `backupfile_save()` (suspend/wyłączenie) albo jawne
+`Backup_sync_all()` (userlandowe `/usr/bin/bk.elf s`). Po zimnym restarcie
+niesynchronizowana zmiana przepada i wraca stara wartość.
+
+Firmware 3.35 używa `0x010701d0` dla **USB Power Active** i uruchamia w tle
+`usbsync.sh`, który odpytuje `bk.elf r 0x010701d0` i przy zmianie woła `bk.elf s`.
+Zweryfikowane na sprzęcie: Off i On przetrwały czysty restart dopiero z tą
+synchronizacją (sam zapis z menu wracał do poprzedniej wartości). Nadpisanie Backupu
+przez `endupdate.sh` oficjalnego updatera (§5) też resetuje tę właściwość do wartości
+domyślnej z pakietu (`00` = On) podczas flashowania.
 
 ## 4. Protection
 

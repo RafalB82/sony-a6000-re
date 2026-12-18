@@ -10,7 +10,9 @@ and Sony's own firmware was installed over USB. **Nothing was written to NAND.**
 > (E26-R40, R46, R47, R48, R49, R51; 2026-10-31 … 11-03). Their evidence labels
 > (`MEDIDO` = measured, `LEÍDO` = read from the binary, `INFERENCIA` = inferred,
 > `NO VERIFICADO` = not verified) are preserved below. **Nothing here was verified
-> on hardware by us.** Addresses are for the Loader3 shipped with 3.21/3.26 and
+> on hardware by us at the time of writing**; our own SWD recovery and RAM read/write
+> tests on the camera (2026-12-16–18) are recorded in §10.1 and
+> `tools/recovery/README.md`. Addresses are for the Loader3 shipped with 3.21/3.26 and
 > move with the bootloader.
 
 ## 1. The port exists, on two 0402 pads
@@ -231,6 +233,27 @@ If you want to go further, their reports after 03-11:
 [R86](https://github.com/nicolvus/a6000-fw-decomp/blob/main/docs/capture/e26-r86-cfw-376-tres-modos-nivelados.md);
 they track the camera's current state in their own
 [docs/STATE.md](https://github.com/nicolvus/a6000-fw-decomp/blob/main/docs/STATE.md).
+
+### 10.1 Our hardware confirmation (2026-12-16–18)
+
+The recovery and SWD procedures in this repository were later executed on the physical
+A6000 (RP2040-Zero `debugprobe_on_pico.uf2` v2.3.1, OpenOCD 0.12.0 on the zimaboard,
+wires to the BIONZ-side pads of `R4911`/`R4912` + GND):
+
+- **AP0/AHB-AP access** (`CSW=0x02800062`) read physical memory live with no halt, and
+  AP0 writes + DSB/ICIALLUIS/ISB updated kernel RAM/text; verified with the 5-word USB
+  RAM patch and restore (`tools/recovery/swd_usbpatch.cfg`, `STAGE1A_USB_PATCH.md`) and
+  the counter/state checks in §12 of [22](22-usb-power.md).
+- **BootMode 3 force** by chaining breakpoints at `0xc01f15c0` / `0xc01f1e16` /
+  `0xc01f1378` worked repeatedly (`r48_direct3.cfg` → `FIN: actualizador en marcha`),
+  followed by `054c:03e2` presenter, `updatershell` writes and PMCA firmware flashes.
+- **Readback of live kernel state** (flag byte `0x80333ff0`, branch sites, code caves,
+  register/PC polling) and cold-boot recovery after battery/USB cycles worked on
+  firmware 3.33–3.35.
+- Still not tested here: loading a standalone payload/kernel via the debugger,
+  `CTRL/STAT` limits noted above (from the external reports), and any external NAND dump.
+  These remain open; the positive camera results do not change the external-report
+  caveats marked "Not verified by them".
 
 ## 11. Why it matters for this repository
 

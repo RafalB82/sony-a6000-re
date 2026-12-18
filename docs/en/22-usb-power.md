@@ -247,6 +247,13 @@ plus the stock `/usr/bin/adjstctl.elf` (same order as §4.4). Logs: `/tmp/usbpat
 `libadbd.so` path (`/data/lib/com.rafal.tweakboot/lib/libadbd.so`), otherwise it showed
 ADB off while port 5555 was alive.
 
+**Conflict with firmware 3.35 Off [HW].** If `com.rafal.tweakboot` remains enabled it
+re-applies the old 5 kernel words and sends `USB_CHG_IC_SET` after boot even when the
+3.35 menu says **USB Power Active = Off** (verified: old words appeared in live RAM and
+`/tmp/usbpatch.log` kept growing). Disable it for 3.35 by writing `0` to
+`/data/local/tmp/tweakboot_enabled` (NAND nflasha17 `/local/tmp/tweakboot_enabled`);
+after that SWD showed the old patch words absent and Off/MTP worked.
+
 **Verified procedure [HW].** Power the camera on **without** USB, wait until Wi-Fi/helper
 are up (BootCompleted is about 11 s after Android boots; Wi-Fi association can take longer),
 then plug the USB cable: the MTP / *Check the connected device* screen does not appear and
@@ -397,12 +404,13 @@ The NAND is opened with `nand-snapshot=on`; guest writes are discarded.
 
 For streaming the camera can run from USB **without flashing** with the order in §4.4
 (`0x02 0x0a 0x00`, non-charging, limit 1500 mA); the helper in §4.5 re-applies it at boot
-and suppresses the A6000 USB mode screen on hot-plug. The current tested recipe is: boot
-without USB, wait for Wi-Fi/helper, then plug USB (§4.5); boot with USB already connected
-still needs an early-boot hook (the body is awaiting SWD recovery after the WBI incident,
-§4.5). A **dummy NP-FW50** (Sony AC-PW20 or a USB-C PD
-dummy) avoids the USB stack and the mode screen entirely. A charger also adds Wi-Fi
-latency (15 → 137 ms average ping in one measurement).
+and suppresses the A6000 USB mode screen on hot-plug. The no-flash recipe is: boot
+without USB, wait for Wi-Fi/helper, then plug USB (§4.5). For boot with the cable already
+connected — and a persistent On/Off choice — use custom firmware **3.35** (§12), which
+sets a conditional kernel gate before the USB modules load and sends `USB_CHG_IC_SET`
+from an early hook. A **dummy NP-FW50** (Sony AC-PW20 or a USB-C PD dummy) avoids the USB
+stack and the mode screen entirely. A charger also adds Wi-Fi latency (15 → 137 ms
+average ping in one measurement).
 
 For a permanent USB Power Supply mode or a data-disconnected screen like A6300, the next
 useful step is a port study of `libBusPower.so` / `libUsbChargingApp.so` and the
@@ -430,10 +438,12 @@ The A6300 and A6500 driver files have the same sizes but different hashes; the A
 - Firmware: Sony ILCE-6000 3.21, ILCE-6300 2.01, ILCE-6500 1.06; unpacked with
   `fwtool.py`; A6500 installer extracted with Wine and the `.dat` decrypted as CXD90014.
 
-## 11. Deferred: "USB Power Supply" menu item on the A6000 (2026-12-17)
+## 11. Deferred design notes: "USB Power Supply" menu item (2026-12-17)
 
-**Status: DEFERRED; no firmware changes.** Findings and decisions recorded so the
-analysis does not have to be repeated.
+**Status: SUPERSEDED by §12 — implemented and verified in firmware 3.35 (2026-12-18).**
+This section is kept as the design/findings record from 2026-12-17; the implementation
+uses the name “USB Power Active”, Backup property `0x010701d0` and a conditional kernel
+gate instead of runtime word restore.
 
 **User decisions:**
 - a **separate "USB Power Supply" (On/Off) row on the Setup page, next to "USB
@@ -514,9 +524,11 @@ name stays `ILCE-6000`.
   - `0x401dac04` — `event_vbus_exec` callback (`blx r3`); gate checks flag then calls
     callback and resumes at `0x401dac08`;
   - `0x401daa40` — `event_cid_exec` callback; same gate returning at `0x401daa44`.
-  `0x401dac88` (`bl usb_event_add_queue`) stays stock. This avoids the unreliable
-  runtime `/dev/mem` kernel-text restore (data reads are coherent; text execution needed
-  cache maintenance across cores).
+  `0x401dac88` (`bl usb_event_add_queue`) stays stock. This avoids runtime `/dev/mem`
+  kernel-text restore: in the earlier 3.34 Off test the stock words were not observed in
+  live RAM, but that test was confounded by the Tweak helper re-patching the same old
+  words (and cross-core instruction-cache coherency is an additional risk). A data flag
+  avoids both; `/dev/mem` writes to the flag page were observed immediately via SWD.
 - **Init pre-driver hook**: both the initrd `nflasha3` `/sbin/init` and `nflasha7`
   `/sbin/init` have `PATH=/tmp:/…` and a patched `check_oreore2` (`0x9408` → Thumb cave
   `0x9dac`) that runs `system("/tmp/usbflag.elf")` after `/setting`, `/tmp` and `/usr`
@@ -558,8 +570,8 @@ restart; SWD flag `0x80333ff0=0`, branches/caves intact (stock paths active). Ca
 shows USB/MTP screen; `lsusb` enumerates `054c:08b7 ILCE-6000 (MTP mode)` (also survived
 hotplug/replug); `pmca-console info` returned Model `ILCE-6000`, product code
 `0032826830`, firmware version `3.35`, lens detected. No `usbpower.elf` is forked in
-Off (no `USB_CHG_IC_SET`), and the helper log from the Off boot shows the init hook
-setting the conditional flag rather than the old 5-word patch.
+Off (no `USB_CHG_IC_SET`), and SWD confirmed the conditional flag `0` with the old 5-word
+patch absent once Tweak Boot was disabled.
 
 ### 12.3 Flashing/recovery notes from the 3.35 bring-up
 
