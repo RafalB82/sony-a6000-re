@@ -10,9 +10,10 @@ wystartował fabryczny updater, a firmware Sony zainstalował się przez USB.
 > [`nicolvus/a6000-fw-decomp`](https://github.com/nicolvus/a6000-fw-decomp)
 > (E26-R40, R46, R47, R48, R49, R51; 31-10 … 03-11-2026). Ich etykiety dowodu
 > (`MEDIDO` = zmierzone, `LEÍDO` = odczytane z binarki, `INFERENCIA` = wywnioskowane,
-> `NO VERIFICADO` = niezweryfikowane) są zachowane. **Nic z tego nie zostało przez nas
-> sprawdzone na sprzęcie.** Adresy dotyczą Loader3 z 3.21/3.26 i przesuwają się razem
-> z bootloaderem.
+> `NO VERIFICADO` = niezweryfikowane) są zachowane. **W chwili pisania nic z tego nie
+> było sprawdzone przez nas na sprzęcie**; nasz własny odzysk SWD i testy odczytu/zapisu
+> RAM na aparacie (2026-12-16–18) są w §10.1 oraz `tools/recovery/README.md`. Adresy
+> dotyczą Loader3 z 3.21/3.26 i przesuwają się razem z bootloaderem.
 
 ## 1. Port istnieje, na dwóch padach 0402
 
@@ -226,6 +227,27 @@ Ich raporty po 03-11, jeśli chcesz iść dalej: [R54](https://github.com/nicolv
 [R84](https://github.com/nicolvus/a6000-fw-decomp/blob/main/docs/capture/e26-r84-darwin-v3-en-camara.md),
 [R86](https://github.com/nicolvus/a6000-fw-decomp/blob/main/docs/capture/e26-r86-cfw-376-tres-modos-nivelados.md);
 aktualny stan aparatu prowadzą w swoim [docs/STATE.md](https://github.com/nicolvus/a6000-fw-decomp/blob/main/docs/STATE.md).
+
+### 10.1 Nasze potwierdzenie na sprzęcie (2026-12-16–18)
+
+Procedury odzysku i SWD z tego repozytorium wykonano później na fizycznym A6000
+(RP2040-Zero z `debugprobe_on_pico.uf2` v2.3.1, OpenOCD 0.12.0 na zimaboardzie, przewody
+do padów `R4911`/`R4912` od strony BIONZ + GND):
+
+- **Dostęp AP0/AHB-AP** (`CSW=0x02800062`) czytał pamięć fizyczną na żywo bez haltu,
+  a zapisy AP0 z DSB/ICIALLUIS/ISB zmieniały RAM/tekst jądra; sprawdzone patchem i
+  przywróceniem 5 słów USB (`tools/recovery/swd_usbpatch.cfg`, `STAGE1A_USB_PATCH.md`)
+  oraz odczytami flagi/bram w §12 [22](22-usb-power.md).
+- **Wymuszenie BootMode 3** łańcuchem breakpointów `0xc01f15c0` / `0xc01f1e16` /
+  `0xc01f1378` zadziałało wielokrotnie (`r48_direct3.cfg` → `FIN: actualizador en
+  marcha`), potem `054c:03e2`, zapisy z `updatershell` i flash PMCA.
+- **Odczyt żywego stanu jądra** (bajt flagi `0x80333ff0`, miejsca skoków, jaskinie,
+  polling PC/rejestrów) i odzysk cold-boot po cyklach baterii/USB działały na firmware
+  3.33–3.35.
+- Nadal nie testowano tutaj: ładowania samodzielnego payloadu/kernela przez debugger,
+  ograniczeń `CTRL/STAT` (z zewnętrznych raportów) ani zewnętrznego zrzutu NAND. To
+  pozostaje otwarte; pozytywne wyniki na aparacie nie zmieniają zastrzeżeń „Nie
+  zweryfikowane przez nich” z raportów zewnętrznych.
 
 ## 11. Dlaczego to ważne dla tego repozytorium
 

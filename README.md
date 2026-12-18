@@ -8,12 +8,45 @@ be changed, and what the hardware does not allow. Everything here was derived fr
 tooling from the *nex-hack* and *OpenMemories* projects — and from runs of the
 open-source A6000 QEMU machine — plus hardware runs where a document says so.
 
-> **Scope and disclaimer.** Documentation only. No Sony binaries, no firmware dumps,
-> no personal data are published here. Most statements are either *verified from files*,
-> *observed in the open-source QEMU emulator* (`[E]` in the documents), or clearly
-> flagged as hypotheses; where something was checked on a physical camera the document
-> says so (`[HW]`, as in [19](docs/en/19-sony-remote-lan.md)). Following anything here
-> can damage your camera. **You break it, you keep both pieces.**
+> **Scope and disclaimer.** The repository tree contains documentation and tools only.
+> No Sony binaries, no NAND dumps and no personal data are committed. Modified custom
+> firmware builds are published only as GitHub Release assets, not in git history.
+> Most statements are either *verified from files*, *observed in the open-source QEMU
+> emulator* (`[E]` in the documents), or clearly flagged as hypotheses; where something
+> was checked on a physical camera the document says so (`[HW]`, as in
+> [19](docs/en/19-sony-remote-lan.md)). Following anything here can damage your camera.
+> **You break it, you keep both pieces.**
+
+---
+
+## Custom firmware release — fw-3.35
+
+**[fw-3.35](https://github.com/RafalB82/sony-a6000-re/releases/tag/fw-3.35)** is the complete
+custom firmware release for the ILCE-6000 (base 3.21, model remains `ILCE-6000`):
+
+- **Setup → USB Power Active (On/Off)** — persistent menu item backed by Backup
+  `0x010701d0` (`0` = On, `1` = Off). Wait ~2–5 s after changing it for the background
+  `usbsync.sh` helper to save `/setting/Backup.bin`.
+- **On:** a conditional kernel gate (flag `0x40333ff0`) suppresses USB/MTP-screen events
+  and the early hook sends `USB_CHG_IC_SET` (`0xd20 0xa0 0x02 0x0a 0x00`) with retries —
+  the camera runs from USB power with normal UI and no USB screen.
+- **Off:** the kernel gate is `0`, stock USB paths run again, no `USB_CHG_IC_SET` is sent;
+  the USB/MTP screen, MTP `054c:08b7 ILCE-6000` and Mass Storage work normally.
+- **Verified on hardware (2026-12-18):** both On and Off; SWD flag/branches checked;
+  `pmca-console info` reports Model `ILCE-6000`, firmware `3.35`. Full details:
+  [22](docs/en/22-usb-power.md) §12 and [STAGE2B_CFW_335.md](tools/recovery/STAGE2B_CFW_335.md).
+- **Release assets:** `A6000-CFW-3.35-full.zip` (complete bundle: `firmware_packed.dat` +
+  `nflasha10-3.35.img` + README + checksums, SHA-256
+  `785de34e5760b0d1c1e26d9be9b7dad5657b9f442260de864d9e2204f775a09c`),
+  `firmware_packed.dat` (`07f87acc153ae9a30822c782dbbc976644f87068e515587c31ccc16f00b56981`),
+  `nflasha10-3.35.img` (`059ec0a19ae4b6bf1ec276ae58eaf8ebc22e828b715e07bb00fd132623deb914`),
+  and `SHA256SUMS-3.35.txt`.
+- **Installation:** write `nflasha10-3.35.img` to `/dev/nflasha10` (SWD BootMode3 +
+  `updatershell`), unbind host `usb-storage` before PMCA flashing, disable any legacy
+  `com.rafal.tweakboot` helper (`tweakboot_enabled = 0`), and flash `firmware_packed.dat`
+  (`3.34 → 3.35`). The earlier `fw-3.23` release remains available as history.
+- **Naming note:** this local `fw-3.35` release (based on 3.21) is separate from the
+  external `nicolvus` CFW series numbered 3.93–4.35 described in [18](docs/en/18-cfw-wbi-film-video.md).
 
 ---
 
@@ -44,7 +77,7 @@ A structured knowledge base about the ILCE-6000 platform:
 | 19 | [a6100 remote control over LAN](docs/en/19-sony-remote-lan.md) | Zero-cost OpenWrt STA + NAT gateway to the camera's `DIRECT-xxxx` AP; full API inventory, exposure/zoom control, verified on hardware; §8 records the A6000 negative result for letting the camera join the LAN instead |
 | 20 | [A6000 as a LAN client: HTTP control from an app](docs/en/20-lan-control-app.md) | A PMCA app that never touches Wi-Fi: live view, HTTP on `:10000`, ISO/shutter/exposure mode and aperture through `CameraEx`, and the five things this body refuses |
 | 21 | [Inside Sony's Smart Remote Control](docs/en/21-src-internals.md) | The decompiled app: module map, the 74 scan codes and where they come from, how its setters reach the camera, and the per-device OSD that keeps HDMI clean |
-| 22 | [USB power on the A6000: no-flash power, screen bypass and the A6300/A6500 feature](docs/en/22-usb-power.md) | Why the sibling modules do not transfer; the verified no-flash `USB_CHG_IC_SET` route through the OZ8072 power path; the `tweakboot` helper and RAM patch that hide the USB mode screen on hot-plug; current draw and the boot-with-cable limit |
+| 22 | [USB power on the A6000: no-flash power, screen bypass and the A6300/A6500 feature](docs/en/22-usb-power.md) | Why the sibling modules do not transfer; the verified no-flash `USB_CHG_IC_SET` route through the OZ8072 power path; the `tweakboot` helper and RAM patch that hide the USB mode screen on hot-plug; current draw and the boot-with-cable limit; **firmware 3.35 Setup → USB Power Active On/Off** (§12) and recovery notes |
 | — | [E-mount electrical reference](docs/en/e_mount_re.md) | Contacts, probe points, service UART, and how to capture the lens bus |
 | — | [Sources](docs/en/99-sources.md) | References with a credibility grade per source |
 
@@ -81,7 +114,7 @@ the radio for its own AP and the station link dies (§8).
 | **A6000 boots in QEMU** from the official updater alone; ISP gamma, colour matrix, saturation, sharpness and WB gains were measured on a real 3.21 body, with RAM-only menu, Look and 6 MP-RAW mods | reported by an external contributor, not by the author — see [17](docs/en/17-emulator-and-isp.md) |
 | The **electronic shutter works** on the external CFW since 3.30, calibrated in firmware 3.77; the CFW series is now at 4.35, and video playback — once "FILM-PB-1" — was traced to the cold boot of stock 3.21 plus a wrong DMM map, not to a patch; it plays with the corrected map | reported by an external contributor, one camera — see [18](docs/en/18-cfw-wbi-film-video.md) §6/§11 |
 | **a6100 reachable from LAN with zero new hardware** — the existing OpenWrt router joins the camera's `DIRECT-xxxx` AP as a client and NATs it to LAN; `actZoom` and ISO/shutter/aperture are writable in movie/manual mode | verified on physical hardware — see [19](docs/en/19-sony-remote-lan.md) |
-| **A6000 runs from USB without flashing.** Darwin's `USB_CHG_IC_SET` order switches the OZ8072 power path on; a RAM-patch helper re-applies it at boot, hides the USB mode screen on hot-plug and autostarts Wi-Fi/telnet/ADB. Working recipe: boot without USB, wait for the helper, then plug USB; running draw is 550–790 mA | verified on physical hardware — see [22](docs/en/22-usb-power.md) §4.4–§4.5 |
+| **A6000 runs from USB without flashing**, and custom firmware **[3.35](https://github.com/RafalB82/sony-a6000-re/releases/tag/fw-3.35)** adds a persistent **Setup → USB Power Active (On/Off)** item: On suppresses USB-screen events and sends `USB_CHG_IC_SET`; Off runs stock USB/MTP/Mass Storage without `USB_CHG_IC_SET`. Darwin's `USB_CHG_IC_SET` order switches the OZ8072 power path on; a RAM-patch helper re-applies it at boot, hides the USB mode screen on hot-plug and autostarts Wi-Fi/telnet/ADB. Working no-flash recipe: boot without USB, wait for the helper, then plug USB; running draw is 550–790 mA | verified on physical hardware — see [22](docs/en/22-usb-power.md) §4.4–§4.5, §12 and [fw-3.35](https://github.com/RafalB82/sony-a6000-re/releases/tag/fw-3.35) |
 
 ## Repository contents
 
@@ -93,16 +126,20 @@ tools/backup.py     CLI for Backup.bin: info / list / get / known / diff
 tools/apply-dfe-names.py   Ghidra script that reproduces the DFE symbol names
 tools/patch_focus_confirm.py   experimental libObj patcher for lens-free AF (negative result)
 tools/sony_remote.py CLI for the a6100 Camera Remote API: info / apis / get / set / zoom / events
+tools/recovery/     SWD recovery configs, RAM USB patch, and 3.23/3.35 CFW deployment notes
 data/dfe-names.txt  83 named procedures of dfe.bin
 references/         machine-readable source list
 ```
 
 ## What is deliberately **not** here
 
-- Sony firmware images, decrypted or otherwise
-- NAND dumps (they contain device-specific and personal data)
+- Sony firmware images (official or decrypted) and NAND dumps (device-specific/personal data) in git history
 - Service manual PDFs (third-party distribution; links are given instead)
 - Extracted `dfe.bin`, `av-cam.bin`, `sabin` programs
+
+Modified firmware artifacts (`firmware_packed.dat`, the sanitized `nflasha10` helper image,
+and the complete CFW zip) are published only as GitHub Release assets, not in the
+repository tree — see [fw-3.35](https://github.com/RafalB82/sony-a6000-re/releases/tag/fw-3.35).
 
 All of those are reproducible from Sony's public update files with the tools listed
 in [`99-sources.md`](docs/en/99-sources.md).

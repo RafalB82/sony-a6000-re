@@ -89,10 +89,26 @@ From the community (verified by menu diff, see `voxivoid/recipe-lab-sony-pmca`):
 | DRO | `0x01070104` + level `0x01070775` |
 | Quality: format / JPEG level | `0x01070013` (+`0x01070aa9`) / `0x01070014` (+`0x01070aaa`) |
 | **HDMI overlay (clean HDMI)** | **`0x01070a47`** — `01` = overlay on, `00` = clean |
+| **USB Power Active (fw 3.35)** | **`0x010701d0`** — 1 B, `00` = On, `01` = Off, `attr=0x00` (writable) |
 
 The clean-HDMI ID came from a community write-up about the A5000
 (`bk.elf w 0x01070a47 00`). It was verified locally: the property exists in the
 A6000 defaults, `attr=0x40`, size 1, value `01`.
+
+### Write vs sync behaviour (verified on camera, 2026-12-18)
+
+`Backup_write()` / `Bkup_Write()` update the kernel's in-memory Backup image: the value
+is immediately visible through `Backup_read()` and in the camera menu, but
+`/setting/Backup.bin` is written only by `backupfile_save()` (suspend/shutdown) or an
+explicit `Backup_sync_all()` (userspace `/usr/bin/bk.elf s`). On a cold power cycle an
+unsynced change is lost and the old value returns.
+
+Firmware 3.35 uses `0x010701d0` for **USB Power Active** and runs a background
+`usbsync.sh` that polls `bk.elf r 0x010701d0` and calls `bk.elf s` on change. Verified
+on hardware: Off and On both persisted across clean restarts only after this sync
+(the menu writes alone reverted to the previous value). The backup overwrite performed
+by the official updater's `endupdate.sh` (§5) also resets this property to the package
+default (`00` = On) at flash time.
 
 ## 4. Protection
 

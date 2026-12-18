@@ -15,7 +15,9 @@ Zmierzone na A6000 3.21, A6300 2.01 i A6500 1.06 oraz na maszynie QEMU `sony-a60
 > Helper z patchem RAM ponawia go po starcie i pomija ekran trybu USB przy hot-plugu
 > (§4.5) `[HW]`; boot z już podłączonym kablem nadal wymaga hooka wczesnego bootu —
 > próba ominięcia migawki WBI zakończyła się utratą bootu, odzyskaną 2026-12-16 przez SWD
-> i przywrócenie nagłówka WBI (§4.5, `tools/recovery/README.md`).
+> i przywrócenie nagłówka WBI (§4.5, `tools/recovery/README.md`). **2026-12-18:** A6000
+> ma teraz trwałą pozycję **Setup → USB Power Active (On/Off)** w custom firmware **3.35**
+> (warunkowa brama w jądrze + hook inita + synchronizacja Backupu; §12) `[HW]`.
 
 ## 1. Co robi ta funkcja
 
@@ -242,6 +244,13 @@ uruchamia Wi-Fi, `telnetd` i `adbd` oraz wysyła `USB_CHG_IC_SET` dołączonym
 ścieżki `libadbd.so` helpera (`/data/lib/com.rafal.tweakboot/lib/libadbd.so`); wcześniej
 pokazywał ADB wyłączone, mimo że port 5555 żył.
 
+**Konflikt z firmware 3.35 Off [HW].** Jeśli `com.rafal.tweakboot` pozostaje włączony,
+po starcie ponownie nakłada stare 5 słów jądra i wysyła `USB_CHG_IC_SET` nawet przy
+menu 3.35 ustawionym na **USB Power Active = Off** (sprawdzone: stare słowa w żywym RAM
+i rosnący `/tmp/usbpatch.log`). Dla 3.35 wyłączyć go, wpisując `0` do
+`/data/local/tmp/tweakboot_enabled` (NAND nflasha17 `/local/tmp/tweakboot_enabled`);
+potem SWD pokazało brak starych słów patcha, a Off/MTP działało.
+
 **Zweryfikowana procedura [HW].** Włącz aparat **bez** USB, poczekaj aż Wi-Fi/helper
 będą gotowe (BootCompleted pojawia się ~11 s po starcie Androida; łączenie Wi-Fi może
 potrwać dłużej), a potem podłącz kabel USB: ekran MTP / *Sprawdź podłączone urządzenie*
@@ -400,11 +409,12 @@ NAND jest otwierany z `nand-snapshot=on`; zapisy gościa są odrzucane.
 
 Do streamu aparat może jechać z USB **bez flashowania** rozkazem z §4.4 (`0x02 0x0a 0x00`,
 bez ładowania, limit 1500 mA); helper z §4.5 ponawia go przy starcie i wycisza ekran trybu
-USB A6000 przy hot-plugu. Obecny przetestowany sposób to: boot bez USB, poczekać na
-Wi-Fi/helper, potem podłączyć USB (§4.5); boot z już podłączonym kablem nadal wymaga
-hooka wczesnego bootu (aparat jest w trakcie odzysku SWD po incydencie z WBI, §4.5). **Dummy NP-FW50** (Sony AC-PW20 albo dummy USB-C PD)
-omija stos USB i ekran trybu całkowicie. Ładowarka dodaje też opóźnienie Wi-Fi
-(15 → 137 ms średniego pinga w jednym pomiarze).
+USB A6000 przy hot-plugu. Sposób bez flashowania: boot bez USB, poczekać na
+Wi-Fi/helper, potem podłączyć USB (§4.5). Do bootu z już podłączonym kablem — i trwałego
+wyboru On/Off — służy custom firmware **3.35** (§12): ustawia warunkową bramę w jądrze
+przed modułami USB i wysyła `USB_CHG_IC_SET` z wczesnego hooka. **Dummy NP-FW50**
+(Sony AC-PW20 albo dummy USB-C PD) omija stos USB i ekran trybu całkowicie. Ładowarka
+dodaje też opóźnienie Wi-Fi (15 → 137 ms średniego pinga w jednym pomiarze).
 
 Dla trwałego trybu USB Power Supply albo ekranu bez danych jak w A6300 następnym sensownym
 krokiem jest studium portu `libBusPower.so` / `libUsbChargingApp.so` oraz maszyny USB supply
@@ -431,3 +441,181 @@ Pliki driverów A6300 i A6500 mają te same rozmiary, ale inne hashe; `vermagic`
 - Aplikacja LAN, która ujawniła problem: [20](20-lan-control-app.md).
 - Firmware: Sony ILCE-6000 3.21, ILCE-6300 2.01, ILCE-6500 1.06; rozpakowane
   `fwtool.py`; installer A6500 wyciągnięty przez Wine, `.dat` odszyfrowany jako CXD90014.
+
+## 11. Odłożone notatki projektowe: pozycja „USB Power Supply” (2026-12-17)
+
+**Status: ZASTĄPIONE przez §12 — wdrożone i zweryfikowane w firmware 3.35 (2026-12-18).**
+Sekcja zachowana jako zapis ustaleń z 2026-12-17; implementacja używa nazwy
+„USB Power Active”, właściwości Backup `0x010701d0` i warunkowej bramy w jądrze zamiast
+przywracania słów w runtime.
+
+**Decyzje użytkownika:**
+- pozycja ma być **osobnym wierszem „USB Power Supply” (On/Off) na stronie Setup, obok
+  „USB Connection”** (wariant jak w A6300), a nie opcją wewnątrz submenu „USB Connection”;
+- **Off = zwykły tryb USB**: bez wymuszania zasilania z USB i z przywróconym normalnym
+  zachowaniem USB (ekran/obsługa MTP / Mass Storage);
+- przełączanie może wymagać **wyłączenia i ponownego włączenia aparatu**.
+
+**Ustalenia statyczne (A6000 3.21):**
+- **Wybór konfiguracji menu:** `viewUnified2.so` ok. `0x1641b4` czyta Backup
+  `0x01070316`, odejmuje 1 i wybiera jeden z korzeni; dla `0x1d` (wartość z dostępnego
+  `Backup.bin`) korzeń to `0x4c5f60`. W nim sekcja Setup = `0x4c5074`, strona USB =
+  obiekt `0x4c4990`, tablica dzieci `0x4a34f8` (5 pozycji: `SetupUSBConnection`,
+  `SetupUSBLunSetting`, `SetupLanguage`, `ClockDateTimeSetup`, `ClockAreaSetting`) —
+  **brak `USBSupply`**.
+- **Gotowy węzeł w `CautionConfig.so`:** `cmnViewSettingNodeRootUSBSupply` z dziećmi
+  `USBSupplyOn` / `USBSupplyOff` (kolejność On, Off), ProcessId **`0x8c`**; teksty
+  `0xef8c` „USB Power Supply”, `0xefff`, `0xe153`/`0xe109` On/Off, `0xef43`/`0xf00c`
+  są już we **wszystkich 33 językach** `string_*.uxc` (poza `_guide`) — nie trzeba
+  dodawać tekstów.
+- **Descriptor ProcessId `0x8c`:** tabela `D` @ `0x4457d4` → `0x4b5df0`; model `@M084`,
+  zapis event `2`, klucz `0x100`, wartości opcji On=1 / Off=0; odczyt id `0`, klucz
+  `0x100`.
+- **Czego brakuje na A6000:** UI nie ma `CmnViewModelWrpUsbPowerSupplyType` ani
+  `PROCDATA_VALUE_USBSUPPLY`; brak UPM `PS_BATT_SUPPLY_*` / `k_upm_is_usb_power_supply`
+  oraz modułów `usb_darwin.ko` / `usb_buspwr.ko` / `libBusPower.so`. Stockowy
+  `ModelUsbPower` w `libObj.so` istnieje, ale nie ma dowodu, że wybór On/Off wysyła
+  `USB_CHG_IC_SET`; sam węzeł w menu nie wystarczy.
+- **Obecny 3.23:** 5 słów jądra wycisza zdarzenia USB (w `nflasha3` i WBI `nflasha5`),
+  hooki cold/warm uruchamiają helper z `USB_CHG_IC_SET` (`0x02 0x0a 0x00`).
+- **Rozważone „Off z pozostawionym zasilaniem USB”:** nie upraszcza głównego problemu
+  (i tak trzeba warunkowo przywracać 5 stockowych słów jądra przy starcie/WBI), a grozi
+  przekroczeniem limitu portu USB PC (wymuszony limit 1500 mA przy MTP/Mass Storage).
+  Dlatego Off ma **nie wysyłać `USB_CHG_IC_SET`** i zostawić stockowe USB.
+
+**Plan na później:**
+1. `viewUnified2.so`: wstawić `cmnViewSettingNodeRootUSBSupply` do tablicy `0x4a34f8`
+   aktywnej strony (5→6) metodą `add_menu_entry.py` (nowy `PT_LOAD` RW, rozszerzony
+   `.rel.dyn` + `R_ARM_ABS32`, przełączenie literału i `count` konstruktora strony
+   `0x4c4990`); bez zmian `.uxc` i `CautionConfig.so`.
+2. Zapisać trwały stan On/Off (plik na `nflasha10`/`/tmp` albo pole Backup/NVRAM) i
+   odczytywać go w hooku cold-boot oraz warm-resume; ogarnąć wyświetlanie wybranej
+   wartości w menu (stockowy odczyt `@M084` może nie działać na A6000).
+3. Logika rozruchu:
+   - **On:** obecne 5 załatanych słów jądra + `USB_CHG_IC_SET` (`0x02 0x0a 0x00`);
+   - **Off:** nie wysyłać `USB_CHG_IC_SET` i warunkowo przywrócić stockowe 5 słów jądra
+     (m.in. przez `/dev/mem` w helperze, metodą sprawdzoną w §4.5 / albo inne wczesne
+     rozwiązanie), żeby wróciły zdarzenia VBUS/CID i MTP/Mass Storage. Do sprawdzenia
+     przypadek kabla podłączonego już przy starcie (czy po przywróceniu słów zdarzenie
+     zostanie wygenerowane, czy trzeba wymusić wykrycie).
+4. Po zgodzie: przebudować `/usr` (`nflasha15`) + wymagane strony WBI (`nflasha5`),
+   `part_image.sum`, podbić wersję (np. 3.24); najpierw testy offline, potem kamera z
+   miernikiem, MTP i gotowym SWD.
+
+## 12. Wdrożone: trwała pozycja „USB Power Active” w firmware 3.35 (2026-12-18)
+
+**Status: wdrożone i sprawdzone na aparacie (ILCE-6000, 3.21 → 3.35).**
+
+Pozycja **Setup → USB Power Active** (On/Off) jest podpięta do właściwości Backup
+`0x010701d0` (surowe wartości `[0, 1]` = `[On, Off]`, domyślnie `0` = On, attr `0x00`).
+Teksty we wszystkich 33 językach `string_*.uxc` podmieniono na „USB Power Active”,
+a deskryptor `D[0x8c]` w `viewUnified2.so` jest dwuopcyjnym deskryptorem backup-only.
+Model pozostaje `ILCE-6000`.
+
+### 12.1 Elementy firmware 3.35
+
+- **Bez migawki WBI**: pakiet pomija `nflasha5` i jego linię w `part_image.sum`, więc
+  updater unieważnia WBI i startuje cold-boot z `nflasha3`/`nflasha7`. `nflasha15` to
+  poprawiony obraz menu (`811bad41…`). `nflasha10` (`/tmp`) jest zapisywany osobno.
+- **Jądro w `nflasha3`**: zamiast 5 słów przywracanych w runtime przez `/dev/mem`
+  wyciszanie USB jest bramkowane jednym bajtem w RAM pod VA `0x40333ff0` / PA
+  `0x80333ff0` (domyślnie w flashu `0`):
+  - `1` (On): wycisza zdarzenia ekranu USB;
+  - `0` (Off): wykonuje oryginalne ścieżki stockowe.
+  Trzy jaskinie kodu leżą w wolnym zerowym obszarze między `_etext` i `_sinittext`
+  (`0x40333100`, `0x40333200`, `0x40333300`). Skoki z:
+  - `0x401da4a8` — prolog `usb_event_add_queue` (`sub fp, ip, #4`); flag=1 zwraca 0
+    natychmiast, flag=0 wraca do stockowego `0x401da4ac`;
+  - `0x401dac04` — callback `event_vbus_exec` (`blx r3`); brama sprawdza flagę, woła
+    callback i wraca do `0x401dac08`;
+  - `0x401daa40` — callback `event_cid_exec`; analogicznie, powrót do `0x401daa44`.
+  `0x401dac88` (`bl usb_event_add_queue`) zostaje stockowe. Unika to przywracania tekstu
+  jądra w runtime przez `/dev/mem`: wcześniejszy test Off na 3.34 nie pokazał stockowych
+  słów w żywym RAM, ale był zaburzony przez helper Tweak ponownie nakładający te same
+  stare słowa (dochodzi też ryzyko spójności I-cache między rdzeniami). Flaga w danych
+  unika obu problemów; zapisy `/dev/mem` do strony flagi były od razu widoczne przez SWD.
+- **Hook inita przed modułami**: zarówno initrd `/sbin/init` w `nflasha3`, jak i
+  `/sbin/init` w `nflasha7` mają `PATH=/tmp:/…` oraz podmieniony `check_oreore2`
+  (`0x9408` → jaskinia Thumb `0x9dac`): po zamontowaniu `/setting`, `/tmp`, `/usr`, a
+  **przed** załadowaniem modułów USB (`usb_portMonitor`, `usbg_sen`, …) uruchamia
+  `system("/tmp/usbflag.elf")`. `/tmp/usbflag.elf` parsuje `/setting/Backup.bin`
+  właściwość `0x010701d0` i zapisuje bajt flagi przez `/dev/mem`; log:
+  `/tmp/usbflag.log`.
+- **Helpery `/tmp` (`nflasha10`)**:
+  - `/tmp/im.elf` — statyczny wrapper wczesny (przez `bootin` PATH przed prawdziwym
+    `/usr/bin/im.elf`): czyta właściwość, ustawia flagę (fallback), forkuje demona
+    synchronizacji, forkuje `/tmp/usbpower.elf` tylko przy On, potem
+    `execve("/usr/bin/im.elf")`;
+  - `/tmp/usbpower.elf` — tylko On: wysyła `/tmp/adjseq.elf` + `/usr/bin/adjstctl.elf`
+    (`USB_CHG_IC_SET 0xd20 0xa0 b:0x02 b:0x0a b:0x00 …`) do 60 prób co 2 s. We
+    wczesnym starcie próba 1 kończy się kodem 255 (raw `wait4` 65280), próba 2 zwraca 0;
+    log `/tmp/usbpower_335.log`;
+  - `/tmp/usbsync.sh` — stale działający demon w tle: co 1 s sprawdza
+    `/usr/bin/bk.elf r 0x010701d0` i przy zmianie woła `/usr/bin/bk.elf s`
+    (`Backup_sync_all` → `/setting/Backup.bin`). Jest potrzebny, bo menu zapisuje stan
+    tylko w Backup RAM; bez synchronizacji restart przywracał On (`/tmp/usbsync.log`);
+  - `/tmp/usbflag.elf` — ustawiacz flagi przed modułami.
+- **Stary helper Tweak Boot**: jeśli w danych Androida jest zainstalowany
+  `com.rafal.tweakboot`, jego `BootReceiver` przy starcie łata stare 5 słów jądra i
+  wysyła `USB_CHG_IC_SET`, co unieważnia tryb Off. Trzeba go wyłączyć, wpisując `0` do
+  `/local/tmp/tweakboot_enabled` na nflasha17 (Android
+  `/data/local/tmp/tweakboot_enabled`). Na tym aparacie wpisano `0` i sprawdzono
+  (`usbpatch.log` przestał rosnąć; SWD nie pokazywało już starych 5 słów).
+
+### 12.2 Potwierdzone na sprzęcie
+
+**On:** menu On przetrwało restart (dzięki sync helperowi). SWD: flaga
+`0x80333ff0=1`; słowa w runtime `0x801da4a8=ea056314`,
+`0x801dac04=ea05617d`, `0x801daa40=ea05622e`, `0x801dac88=ebfffe04`,
+`0x801da4a0=e1a0c00d`, `0x801da4a4=e92dd830` (starych 5 patchy brak przy wyłączonym
+Tweak). Ekran normalny UI z podłączonym USB (bez ekranu USB/MTP); wyjęcie dummy
+NP-FW50 przy włączonym aparacie nie wyłączyło aparatu (zasilanie z USB).
+`/tmp/usbpower_335.log`: `attempt=1 adjseq=65280 adjst=65280`,
+`attempt=2 adjseq=0 adjst=0`.
+
+**Off:** zmiana w menu, odczekanie 5 s na sync, czysty restart. Po restarcie menu
+pokazuje **Off**; SWD flaga `0x80333ff0=0`, bramy/jaskinie nietknięte (aktywne ścieżki
+stockowe). Aparat pokazuje ekran USB/MTP; `lsusb` widzi `054c:08b7 ILCE-6000 (MTP mode)`
+(również po hotplug/przełożeniu), `pmca-console info` zwróciło Model `ILCE-6000`, kod
+produktu `0032826830`, firmware `3.35`, wykryty obiektyw. W Off nie jest forkowany
+`usbpower.elf` (brak `USB_CHG_IC_SET`), a SWD potwierdziło flagę `0` i brak starego
+5-słowowego patcha po wyłączeniu Tweak Boot.
+
+### 12.3 Uwagi z wdrażania 3.35
+
+- Najpierw zapis `nflasha10` przez SWD BootMode3 (`r48_direct3.cfg`) + updater shell;
+  `dd` obrazu 5 MiB i weryfikacja md5. BootMode3 wymaga odłączenia USB na czas cyklu
+  baterii i potem podłączenia USB; aparat potrafi czekać w BootMode3 (z podłączonym USB
+  CPU nie schodził przy wyjęciu dummy baterii).
+- Na hoście odpiąć sterownik `usb-storage` (`echo 1-2:1.0 > /sys/bus/usb/drivers/usb-storage/unbind`)
+  przed `pmca-console firmware -f`; inaczej sonda `sd` koliduje z ruchem MSC PMCA
+  (objaw: `USB disconnect` przy ~15% albo zawieszone `CMD_INIT`). Udany flash:
+  `Updating from version 3.34 to 3.35` → `100% Done`.
+- Po flashu dać czysty cold-boot (bez WBI); pierwszy boot z jeszcze włączonym Tweak
+  pokazywał stare słowa; po wyłączeniu Tweak sprawdzono On/Off jak wyżej. Czyste
+  wyłączenie aparatu trwa kilka sekund — poczekać na zgaśnięcie ekranu przed ON.
+
+### 12.4 Artefakty (poza repo)
+
+Wszystko w `/home/rafal/sony-cfw/3.35-menu/`:
+
+| Plik | Rozmiar | SHA-256 |
+|---|---:|---|
+| `A6000-CFW-3.35-full.zip` (kompletny pakiet wydania) | 159 160 302 | `785de34e5760b0d1c1e26d9be9b7dad5657b9f442260de864d9e2204f775a09c` |
+| `out/firmware_packed.dat` | 171 165 848 | `07f87acc153ae9a30822c782dbbc976644f87068e515587c31ccc16f00b56981` |
+| `nflasha3.new` | 11 489 280 | `9feaafe6104de16424f746ecd6438621e2ff2948757d1f1db9ec9bb41d34c24e` |
+| `nflasha7.new` | 3 324 928 | `8af6648ac2516feea411c5ff0c868786951318de6646d5bda2785ca60f35a40e` |
+| `nflasha15` (w tarze) | 84 677 120 | `811bad41dbbdbdb95a3c9befb3fe6097ac71419c1a8ec8abbb40ad916bb43754` |
+| `nflasha10-3.35.img` / `.clean` (obraz wydaniowy: `im.elf`, `usbpower.elf`, `usbflag.elf`, `usbsync.sh`, `adjseq.elf`) | 5 242 880 | `059ec0a19ae4b6bf1ec276ae58eaf8ebc22e828b715e07bb00fd132623deb914` |
+| `nflasha10.335.img` (pełny obraz roboczy zapisany w aparacie) | 5 242 880 | `39acc77c3744e81fde6c84dd83966b47b3d6d8998bb2c46e97348c266224a3c0` |
+
+Wydanie GitHub: <https://github.com/RafalB82/sony-a6000-re/releases/tag/fw-3.35>
+(`A6000-CFW-3.35-full.zip`, `firmware_packed.dat`, `nflasha10-3.35.img`,
+`SHA256SUMS-3.35.txt`; zip zawiera `.dat`, obraz helperów, README i sumy).
+
+Hashe helperów: `early_usb_hook.elf` `ee08a1aa925b6c65d72599aec355d453bb4239b24f0c28c1f3beccac2820d6ff`;
+`usbpower.elf` `9b4ba13a599bbb6d89e849abd797e028697e4553d88c9fb84c031c1a71e7eb9f`;
+`usbflag.elf` `7d82fb6041515a95e84aac46d814287265437aa7a788f3b5d6cd83cbcc447e9b`;
+`usbsync.sh` `194c86bc1df0c44da741100f2613f6c686f0f725ccc37d3b76112f110f23cab0`.
+Skrypt budujący i źródła (lokalnie, poza repo): `/home/rafal/sony-cfw/3.35-menu/`
+(`build_335.py`, `early_usb_hook.c`, `usbpower.c`, `usbflag.c`, `usbsync.sh`).
