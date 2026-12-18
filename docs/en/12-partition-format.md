@@ -8,9 +8,13 @@ getting it wrong bricks the camera in a way no software check detects.
 > **Source and status.** Reconstructed by
 > [`nicolvus/a6000-fw-decomp`](https://github.com/nicolvus/a6000-fw-decomp) from
 > `bootloader.bin` (Loader3 + ARM7 "BossFirm"), from Sony's GPL `cmpr.c`, and from a
-> corpus of 16 Sony images (reports E26-R15, R16, R17, R30, R36, R39, R45; October–November 2026).
-> Their labels are kept. **Not verified by us on hardware.** The only hardware
-> confirmation in existence is indirect: a camera booted from an image rebuilt with these rules.
+> corpus of 16 Sony images (reports E26-R15, R16, R17, R30, R36, R39, R45, R55, R56;
+> October–November 2026). Their labels are kept. R55 changed the recipe for changed
+> pages (LZ77, not always stored) and R56 isolated the TPZL block-0 hang.
+> **Verified on our hardware (2026-12-18):** firmware 3.35 rebuilt `nflasha3` and
+> `nflasha7` with the current R55 `tpzl.py` (`_splice`, LZ77-or-stored); block 0 stayed
+> byte-identical, `hardware_violations()` was empty, and the camera cold-booted with
+> normal UI and working SWD/MTP checks.
 
 ## 1. What TPZL is
 
@@ -33,6 +37,7 @@ TOC (e.g. 369 blocks)  →  block  →  16 records × 4096 B
 | Padding between blocks | `0x00`, not `0xFF` | Sony corpus |
 | Sectors per read | **≤ 126** in `nflasha3`; > 128 makes the ARM7 split the read into two batches | Sony; Linux exercises the split in `nflasha15/16`, Loader3 never does |
 | TOC entry sizes | multiples of 512 | Sony corpus |
+| Block 0 content | keep **byte-identical to Sony** if possible; modified block 0 hung Linux's LZP read (`dnflasha3` sector 12) and `adb` even when its size stayed below 32 KiB | R55 §5, R56 §4 |
 
 ## 3. The hardware path nobody models
 
@@ -92,17 +97,26 @@ From their `scripts/e25_27/tpzl.py` (the fixed version):
 
 1. Align to 512.
 2. Touch as few 4096-byte pages as possible; for each affected block keep Sony's
-   **original compressed records** for the pages you did not change and emit the changed
-   page as a single stored record (`_splice`).
+   **original compressed records** for the pages you did not change and recompress the
+   changed page using Sony's LZ77 record format (`0xF0`), choosing the smaller of LZ77
+   and stored `0x0F` (`_splice` after R55; the earlier R45 recipe always emitted stored).
 3. Pad with `0x00`; keep every block ≤ 126 sectors.
 4. Recompute the CRC32 and size in `part_image.sum`.
 5. Gate the build on a `hardware_violations()` check (residue ≠ 0, records ≠ 16 × 4096,
-   size cap, sector cap) and refuse to emit an image that fails it.
+   size cap, sector cap) and also check that **block 0 is byte-identical to Sony**, then
+   refuse to emit an image that fails it.
 
-Result in their case: 369/369 blocks clean, 30/30 checks, emulation 0/369 failures,
-image 11 493 888 B against Sony's 11 489 040 B (partition 30 MiB). Then the hardware
-confirmed it: firmware 3.27 (same payload, different version) booted, and Loader3 loaded
-`\sabin\idt_cam.bin` where 3.25 had returned −302.
+With R45 the result was 369/369 blocks clean, 30/30 checks, emulation 0/369 failures,
+image 11 493 888 B against Sony's 11 489 040 B (partition 30 MiB); 3.27 booted, but
+3.27–3.31 still hung `dnflasha3` sector 12 / `adb` when block 0 was modified. R55 moved
+changed pages to LZ77 and R56 kept block 0 untouched; 3.33 then read sector 12 and ran
+`adb` normally on hardware.
+
+Our 3.35 build (2026-12-18, local `tpzl.py` identical to upstream R55): `nflasha3`
+changed only blocks 233/272/273/294 (used sizes 30 720→30 402, 32 768→32 519,
+44 544→44 317, 36 352→36 027 B, padded to the same 512-B sectors), `nflasha7` changed
+block 58 (27 136→27 030 B); block 0 stayed identical, `hardware_violations()` returned
+none, and the rebuilt image cold-booted on the camera (firmware 3.35, On/Off verified).
 
 ## 8. Limits
 
@@ -127,4 +141,6 @@ Reports, in order: [R15](https://github.com/nicolvus/a6000-fw-decomp/blob/main/d
 [R16](https://github.com/nicolvus/a6000-fw-decomp/blob/main/docs/capture/e26-r16-ldec-hardware-audit.md) / [R17](https://github.com/nicolvus/a6000-fw-decomp/blob/main/docs/capture/e26-r17-arm7-ldec-segment-analysis.md) (LDEC and ARM7),
 [R36](https://github.com/nicolvus/a6000-fw-decomp/blob/main/docs/capture/e26-r36-causa-fallo-325.md) (root cause, corpus),
 [R39](https://github.com/nicolvus/a6000-fw-decomp/blob/main/docs/capture/e26-r39-estatico-profundo.md) (emulation),
-[R45](https://github.com/nicolvus/a6000-fw-decomp/blob/main/docs/capture/e26-r45-firmware-325c-experimental.md) (fixed builder, sector limit).
+[R45](https://github.com/nicolvus/a6000-fw-decomp/blob/main/docs/capture/e26-r45-firmware-325c-experimental.md) (fixed builder, sector limit),
+[R55](https://github.com/nicolvus/a6000-fw-decomp/blob/main/docs/capture/e26-r55-paquete-331-bloque0-lz.md) (changed page as LZ77; block 0 LZP hang),
+[R56](https://github.com/nicolvus/a6000-fw-decomp/blob/main/docs/capture/e26-r56-paquete-333-envio-inline.md) (block 0 untouched; sector 12/adb confirmed in camera).
