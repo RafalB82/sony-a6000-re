@@ -35,11 +35,16 @@ stockowe USB/MTP/ekran USB, bez zapisu WBI. Szczegóły mechanizmu i wyniki:
    `/local/tmp/tweakboot_enabled`). Inaczej przy starcie łata stare 5 słów jądra
    i wysyła `USB_CHG_IC_SET`, blokując tryb Off.
 
-Obrazy lokalne (poza repo): `/home/rafal/sony-cfw/3.35-menu/`:
-`firmware_packed.dat` (SHA-256 `07f87acc…`), `nflasha10.335.clean.img`
-(SHA-256 `059ec0a1…`, 5 plików helperów), `nflasha10.335.img` (pełny obraz
-roboczy `39acc77c…`). Skrypt: `build_335.py`, źródła: `early_usb_hook.c`,
-`usbpower.c`, `usbflag.c`, `usbsync.sh`.
+Wydanie GitHub: <https://github.com/RafalB82/sony-a6000-re/releases/tag/fw-3.35>.
+Assety: `A6000-CFW-3.35-full.zip` (SHA-256
+`785de34e5760b0d1c1e26d9be9b7dad5657b9f442260de864d9e2204f775a09c`, pełny
+pakiet CFW: `.dat` + `nflasha10-3.35.img` + README + sumy), `firmware_packed.dat`
+(SHA-256 `07f87acc153ae9a30822c782dbbc976644f87068e515587c31ccc16f00b56981`,
+171 165 848 B), `nflasha10-3.35.img` (SHA-256 `059ec0a19ae4b6bf1ec276ae58eaf8ebc22e828b715e07bb00fd132623deb914`,
+5 242 880 B, md5 `dd6087bedcb77c1c0b4aa728ddd5270f`), `SHA256SUMS-3.35.txt`.
+Lokalnie (poza repo) w `/home/rafal/sony-cfw/3.35-menu/`: `build_335.py`,
+`early_usb_hook.c`, `usbpower.c`, `usbflag.c`, `usbsync.sh`, `full-cfw-3.35/`,
+`nflasha10.335.img` (pełny obraz roboczy `39acc77c…`).
 
 ## Walidacja [HW]
 

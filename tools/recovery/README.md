@@ -24,6 +24,8 @@ firmware — zapisano wyłącznie pierwsze 4096 B `/dev/nflasha5` przez `dd`.
 | `swd_usbpatch.cfg` | live patch 5 słów USB-screen w RAM przez SWD (`MODE=patch|restore|status`; zatrzymuje tylko CPU0, ICIALLUIS; **tylko normalny UI bez kabla USB**) |
 | `STAGE1A_USB_PATCH.md` | procedura i wynik testu Stage 1a (hot-plug po patchu RAM; negatywny wynik przy aktywnym MTP; limit watchdoga) |
 | `STAGE1B_CFW_323.md` | wdrożone CFW 3.23: `.dat`, oba hooki (cold PATH + warm `enter_state`), weryfikacja SWD i test USB bez akumulatora |
+| `STAGE2B_CFW_335.md` | wdrożone CFW 3.35: trwałe **USB Power Active (On/Off)**, brama flagi w jądrze, hook inita, `usbsync.sh`, weryfikacja On/Off i wydanie GitHub `fw-3.35` |
+| `swd_usb335_state.cfg` | odczyt flagi `0x80333ff0`, bram i jaskiń 3.35 przez SWD (AP0, bez zatrzymywania CPU) |
 | `check_kernel_sites.py` | offline’owa weryfikacja pięciu miejsc w `vmlinux.bin` (SHA-256 `1ad249a2…5053`) i opcjonalne porównanie z logiem SWD (`--swd-log`) |
 
 Na hoście kopia nagłówka leży też w `/tmp/opencode/wbi_head4k_stock.bin` (md5 jak wyżej).

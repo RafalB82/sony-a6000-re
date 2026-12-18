@@ -582,12 +582,18 @@ All under `/home/rafal/sony-cfw/3.35-menu/`:
 
 | File | Size | SHA-256 |
 |---|---:|---|
+| `A6000-CFW-3.35-full.zip` (complete release bundle) | 159 160 302 | `785de34e5760b0d1c1e26d9be9b7dad5657b9f442260de864d9e2204f775a09c` |
 | `out/firmware_packed.dat` | 171 165 848 | `07f87acc153ae9a30822c782dbbc976644f87068e515587c31ccc16f00b56981` |
 | `nflasha3.new` | 11 489 280 | `9feaafe6104de16424f746ecd6438621e2ff2948757d1f1db9ec9bb41d34c24e` |
 | `nflasha7.new` | 3 324 928 | `8af6648ac2516feea411c5ff0c868786951318de6646d5bda2785ca60f35a40e` |
 | `nflasha15` (in tar) | 84 677 120 | `811bad41dbbdbdb95a3c9befb3fe6097ac71419c1a8ec8abbb40ad916bb43754` |
-| `nflasha10.335.clean.img` (release image: `im.elf`, `usbpower.elf`, `usbflag.elf`, `usbsync.sh`, `adjseq.elf`) | 5 242 880 | `059ec0a19ae4b6bf1ec276ae58eaf8ebc22e828b715e07bb00fd132623deb914` |
+| `nflasha10-3.35.img` / `.clean` (release image: `im.elf`, `usbpower.elf`, `usbflag.elf`, `usbsync.sh`, `adjseq.elf`) | 5 242 880 | `059ec0a19ae4b6bf1ec276ae58eaf8ebc22e828b715e07bb00fd132623deb914` |
 | `nflasha10.335.img` (full working image written on camera) | 5 242 880 | `39acc77c3744e81fde6c84dd83966b47b3d6d8998bb2c46e97348c266224a3c0` |
+
+GitHub release: <https://github.com/RafalB82/sony-a6000-re/releases/tag/fw-3.35>
+(`A6000-CFW-3.35-full.zip`, `firmware_packed.dat`, `nflasha10-3.35.img`,
+`SHA256SUMS-3.35.txt`; the zip contains the `.dat`, the helper image, README and
+checksums).
 
 Helper hashes: `early_usb_hook.elf` `ee08a1aa925b6c65d72599aec355d453bb4239b24f0c28c1f3beccac2820d6ff`;
 `usbpower.elf` `9b4ba13a599bbb6d89e849abd797e028697e4553d88c9fb84c031c1a71e7eb9f`;
