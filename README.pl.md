@@ -108,6 +108,7 @@ zabiera radio na własny AP, a link STA gaśnie (§8).
 | Update nadpisuje tylko `nflasha3/5/7/15/16`. Dane użytkownika (`nflasha17`) i ustawienia (`nflasha2`) przeżywają | zweryfikowane |
 | Updater sprawdza **tylko** CRC32 + typ LSI (main/sub) + pojemność NAND. Zero weryfikacji autorstwa i wersji | zweryfikowane ze skryptów update |
 | Firmware zawiera **11 gotowych `Backup.bin`, po jednym na region** → wszystkie 16 102 właściwości dostępne offline | zweryfikowane |
+| **Licznik migawki = `Backup.bin` `0x01850005 + 0x20`** (`uint32` LE, blok 256 B): zdarzenia mechanicznych kurtyn (+2/klatkę EFCS Off, +1/klatkę EFCS On); równy EXIF `ShutterCount`/`ShutterCount2` przed zdjęciem. `0x3c032d`/`0x3c0339` to liczniki mediów, nie migawki | zgłoszone `[HW]` przez zewnętrznego kontrybutora, jeden egzemplarz 3.21 — patrz [04](docs/pl/04-ustawienia.md) §3 |
 | **DFE (`CXD90027GF`) to prawdziwy MCU ARM** — 83 procedury: AF fazowy (ZPD), korekcja defektów (DFECAM0–5), timing matrycy (SSG) | zweryfikowane — Ghidra 12.1.4 |
 | Logi DFE idą do **bufora RAM pod `0x0102D000`**, nie na UART | zweryfikowane |
 | **4K na A6000 jest niemożliwe** — kodek Beaune (`CXD4236`) jest tylko na płycie A6300 | zweryfikowane — service manuale + firmware |

@@ -158,6 +158,11 @@ The 2-byte patch turned out to be a foundation, not the end of Darwin's story:
 - **The rest of Darwin stays untouched.** In v3 too, `nflasha15` remains Sony's; the
   modification is limited to `darwin_core.bin` (plus its sum) — the "2 bytes, nothing
   more" rule raised to "one file + a table".
+- **Shutter counter in Backup.** R66 also maps Backup property `0x01850005` (256 B) to
+  a 256-byte image of Darwin RAM `0x20000600` (a ring plus counters). An external `[HW]`
+  report identifies `+0x20` inside that block as the mechanical shutter-curtain counter
+  that reaches EXIF `ShutterCount` — see [04](04-settings-store.md) §3 and
+  [99](99-sources.md).
 
 Details on the electronic shutter and calibration: [14](14-efcs-selector.md) §5/§5a.
 

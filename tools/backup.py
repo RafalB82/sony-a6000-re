@@ -8,7 +8,7 @@ Użycie:
   backup.py info  <plik.bin>                 # nagłówek: region, liczba podsystemów/właściwości
   backup.py list  <plik.bin> [--min-size N]  # wszystkie właściwości (id, attr, rozmiar, hex)
   backup.py get   <plik.bin> <id>            # wartość właściwości, np. 0x003c0373
-  backup.py known <plik.bin>                 # znane ID z OpenMemories-Platform
+  backup.py known <plik.bin>                 # znane ID (OpenMemories-Platform + zgłoszenia [HW])
   backup.py diff  <a.bin> <b.bin>            # różnice wartości (np. ALLLANG vs J1)
 
 ID właściwości = subsystem << 16 | numer.
@@ -22,7 +22,7 @@ sys.path.insert(0, PMCA)
 
 from pmca.backup import BackupFile  # noqa: E402
 
-# Znane ID (z OpenMemories-Platform/api/backup.cpp)
+# Znane ID (z OpenMemories-Platform/api/backup.cpp oraz zgłoszeń [HW])
 KNOWN = {
     0x003C0373: "rec_limit H (godziny)",
     0x003C0374: "rec_limit M (minuty)",
@@ -34,6 +34,8 @@ KNOWN = {
     0x01070148: "pal_ntsc_selector",
     0x01640001: "usb_app_installer",
     0x01660024: "android_platform_version (8B)",
+    # Zgłoszone [HW] zewnętrznie (CHIZI11), jeden egzemplarz 3.21; patrz docs/04 §3
+    0x01850005: "shutter_curtain_counter_block (256B; +0x20 u32 LE, +0x24 u32 LE)",
 }
 for _i in range(0x010D008F, 0x010D00B2):
     KNOWN[_i] = "language slot %d" % (_i - 0x010D008F)

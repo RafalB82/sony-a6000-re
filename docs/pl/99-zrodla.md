@@ -28,6 +28,15 @@ zweryfikowany), **B** = wtórne, ale staranne, **C** = opis społeczności,
 - **iFixit, teardown a7R II** — identyfikacja `CXD4236-1GG`.
 - **`voxivoid/recipe-lab-sony-pmca`** — zweryfikowana mapa ID ustawień A6000, z opisaną
   metodą; jeden autor, ale metodyka przejrzysta.
+- **`CHIZI11/sony-a6000-shutter-count-re`** (sprawdzone 2026-12-21) — oczyszczone notatki
+  o liczniku migawki ILCE-6000 3.21: właściwość Backupu `0x01850005` (256 B, `attr=0x0a`),
+  `+0x20` `uint32` LE = zdarzenia mechanicznych kurtyn (EFCS Off +2/klatkę, EFCS On
+  +1/klatkę), zgodne z EXIF `ShutterCount`/`ShutterCount2` przed zdjęciem; `+0x24` rośnie
+  o +1/klatkę; `0x003c032d`/`0x003c0339` wykluczone jako liczniki mediów. Zawiera
+  odwracalny test zapisu i protokół bezpieczeństwa. Zewnętrzny wynik `[HW]` z **jednego**
+  egzemplarza 3.21, niepowtórzony tutaj niezależnie; offline'owy korpus domyślnych 3.21
+  potwierdza istnienie właściwości (256 B, `attr=0x0a`, wyzerowana). Patrz
+  [04](04-ustawienia.md) §3.
 - **`ivica00/bionz-x-research`** — clean-room emulacja i mody BIONZ X/XR. Materiał A6000
   (`emulators/a6000/`, `docs/a6000/`, `mods/a6000/`) to **receipt zewnętrzny** od
   `voxivoid` i `Kagander`, z etykietami dowodu per twierdzenie i SHA-256 wejść.
