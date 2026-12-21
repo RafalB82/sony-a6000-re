@@ -119,6 +119,14 @@ sources:
     url: "https://github.com/voxivoid/recipe-lab-sony-pmca"
     used_for: ["verified A6000 setting ID map", "libObj.so method"]
 
+  - id: sony-a6000-shutter-count-re
+    grade: B
+    kind: project
+    name: "CHIZI11/sony-a6000-shutter-count-re (ILCE-6000 3.21 shutter counter: Backup 0x01850005 +0x20)"
+    url: "https://github.com/CHIZI11/sony-a6000-shutter-count-re"
+    used_for: ["shutter counter Backup property 0x01850005 (256 B, attr 0x0a), +0x20 uint32 LE", "relation to Sony EXIF ShutterCount/ShutterCount2 and EFCS Off/On increments (+2/+1 per frame)", "+0x24 related counter (+1/frame, meaning unconfirmed)", "reversible hardware write test and safety protocol", "ruling out 0x003c032d/0x003c0339 as shutter counter (media/content counters)"]
+    note: "checked 2026-12-21; sanitized notes; external [HW] result on one ILCE-6000 3.21 body, not independently re-run here; one body only, other models/firmware unverified; 0x01850005 presence/size/attr confirmed locally in offline 3.21 defaults with tools/backup.py. See docs/en/04, docs/en/10, docs/en/13, docs/en/99."
+
   - id: bionz-x-research
     grade: B
     kind: project

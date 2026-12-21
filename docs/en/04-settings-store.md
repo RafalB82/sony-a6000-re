@@ -90,10 +90,29 @@ From the community (verified by menu diff, see `voxivoid/recipe-lab-sony-pmca`):
 | Quality: format / JPEG level | `0x01070013` (+`0x01070aa9`) / `0x01070014` (+`0x01070aaa`) |
 | **HDMI overlay (clean HDMI)** | **`0x01070a47`** — `01` = overlay on, `00` = clean |
 | **USB Power Active (fw 3.35)** | **`0x010701d0`** — 1 B, `00` = On, `01` = Off, `attr=0x00` (writable) |
+| **Shutter-curtain counter block** | **`0x01850005`** — 256 B, `attr=0x0a`; `+0x20` = `uint32` LE mechanical shutter-curtain events (EFCS Off **+2/frame**, EFCS On **+1/frame**); `+0x24` = related `uint32` LE (+1/frame, meaning unconfirmed) |
 
 The clean-HDMI ID came from a community write-up about the A5000
 (`bk.elf w 0x01070a47 00`). It was verified locally: the property exists in the
 A6000 defaults, `attr=0x40`, size 1, value `01`.
+
+**Shutter counter (`0x01850005`).** The property exists in the offline A6000 3.21
+defaults: 256 B, `attr=0x0a`, zero-filled (checked with `tools/backup.py`).
+Reported `[HW]` by an external contributor on one ILCE-6000 running 3.21
+([`CHIZI11/sony-a6000-shutter-count-re`](https://github.com/CHIZI11/sony-a6000-shutter-count-re),
+[99](99-sources.md)): the `uint32` LE at **`+0x20`** counts mechanical shutter-curtain
+events — **+2 per frame with EFCS Off** (both curtains mechanical) and **+1 per frame
+with EFCS On** (electronic front curtain) — and its value before a capture equals the
+file's Sony MakerNotes `ShutterCount` / `ShutterCount2`. `+0x24` is another `uint32` in
+the same block that advanced +1 per frame in those tests; its meaning is unconfirmed.
+An earlier candidate pair, `0x003c032d` / `0x003c0339`, changed only when an image was
+saved to the card and behaves as media/content counters, not the shutter counter.
+A reversible write test (full 256-byte block read, only `+0x20..+0x23` changed through
+the camera's own `Backup` write path, `Backup_sync_all`, power-cycle, restore) persisted
+and reached EXIF as expected. The block is described as a 256-byte image of Darwin RAM
+`0x20000600` ([13](13-darwin-shutter-patch.md) §9). This is a single-body external
+`[HW]` result, not independently re-run here; do not assume the same ID on other models
+or firmware versions.
 
 ### Write vs sync behaviour (verified on camera, 2026-12-18)
 

@@ -89,10 +89,29 @@ Z społeczności (zweryfikowane diffem menu — `voxivoid/recipe-lab-sony-pmca`)
 | Quality: format / JPEG | `0x01070013` (+`0x01070aa9`) / `0x01070014` (+`0x01070aaa`) |
 | **Overlay HDMI (clean HDMI)** | **`0x01070a47`** — `01` = overlay włączony, `00` = czysty obraz |
 | **USB Power Active (fw 3.35)** | **`0x010701d0`** — 1 B, `00` = On, `01` = Off, `attr=0x00` (zapisywalna) |
+| **Blok licznika kurtyn migawki** | **`0x01850005`** — 256 B, `attr=0x0a`; `+0x20` = `uint32` LE zdarzenia mechanicznych kurtyn (EFCS Off **+2/klatkę**, EFCS On **+1/klatkę**); `+0x24` = powiązany `uint32` LE (+1/klatkę, znaczenie niepotwierdzone) |
 
 ID clean-HDMI pochodzi z opisu społeczności dla A5000 (`bk.elf w 0x01070a47 00`).
 Sprawdzone lokalnie: właściwość istnieje w domyślnych A6000, `attr=0x40`, rozmiar 1,
 wartość `01`.
+
+**Licznik migawki (`0x01850005`).** Właściwość istnieje w offline'owych domyślnych
+A6000 3.21: 256 B, `attr=0x0a`, wyzerowana (sprawdzone `tools/backup.py`).
+Zgłoszone `[HW]` przez zewnętrznego kontrybutora na jednym ILCE-6000 z 3.21
+([`CHIZI11/sony-a6000-shutter-count-re`](https://github.com/CHIZI11/sony-a6000-shutter-count-re),
+[99](99-zrodla.md)): `uint32` LE pod **`+0x20`** liczy zdarzenia mechanicznych kurtyn
+migawki — **+2 na klatkę przy EFCS Off** (obie kurtyny mechaniczne) i **+1 na klatkę
+przy EFCS On** (przednia kurtyna elektroniczna) — a wartość przed zdjęciem równa się
+polom Sony MakerNotes `ShutterCount` / `ShutterCount2` w pliku. `+0x24` to drugi
+`uint32` w tym bloku, który w tych testach rósł o +1 na klatkę; jego znaczenie pozostaje
+niepotwierdzone. Wcześniejsza para kandydatów `0x003c032d` / `0x003c0339` zmieniała się
+tylko przy zapisie zdjęcia na kartę i zachowuje się jak liczniki mediów/zawartości, a
+nie licznik migawki. Odwracalny test zapisu (odczyt całego bloku 256 B, zmiana tylko
+`+0x20..+0x23` przez własny interfejs `Backup`, `Backup_sync_all`, restart, przywrócenie)
+utrwalił się i trafił do EXIF zgodnie z oczekiwaniem. Blok jest opisywany jako 256-bajtowy
+obraz RAM Darwina `0x20000600` ([13](13-patch-darwina.md) §9). To zewnętrzny wynik `[HW]`
+z jednego egzemplarza, niepowtórzony tutaj niezależnie; nie zakładać tego samego ID w
+innych modelach ani wersjach firmware.
 
 ### Zapis a synchronizacja (zweryfikowane na aparacie, 2026-12-18)
 

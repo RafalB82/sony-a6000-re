@@ -106,6 +106,7 @@ the radio for its own AP and the station link dies (§8).
 | Only `nflasha3/5/7/15/16` are ever rewritten by an update. User data (`nflasha17`) and settings (`nflasha2`) survive | verified |
 | The updater checks **only** CRC32 + main/sub LSI type + NAND capacity. No authorship, no version check | verified from update scripts |
 | The firmware ships **11 complete `Backup.bin` files, one per region** → all 16 102 properties are available offline | verified |
+| **Shutter counter = `Backup.bin` `0x01850005 + 0x20`** (`uint32` LE, 256 B block): mechanical curtain events (+2/frame EFCS Off, +1/frame EFCS On); equals Sony EXIF `ShutterCount`/`ShutterCount2` before capture. `0x3c032d`/`0x3c0339` are media counters, not shutter | reported `[HW]` by an external contributor, one 3.21 body — see [04](docs/en/04-settings-store.md) §3 |
 | **DFE (`CXD90027GF`) is a real ARM MCU** with 83 procedures doing phase-detect AF (ZPD), defect correction (DFECAM0–5) and sensor timing (SSG) | verified — Ghidra 12.1.4 |
 | DFE log output goes to a **RAM buffer at `0x0102D000`**, not a UART | verified |
 | **4K is impossible on A6000** — the Beaune codec (`CXD4236`) is only on A6300's board | verified — service manuals + firmware |

@@ -157,6 +157,11 @@ Patch 2-bajtowy okazał się fundamentem, a nie końcem historii Darwina:
 - **Zakres reszty Darwinów nietknięty.** Także w v3 `nflasha15` pozostaje Sony;
   modyfikacja ogranicza się do `darwin_core.bin` (+ suma) — czyli do zasady „2 bajty, nie
   więcej" podniesionej do „jedno plik+tablica".
+- **Licznik migawki w Backupie.** R66 wiąże też właściwość Backupu `0x01850005` (256 B)
+  z 256-bajtowym obrazem RAM Darwina `0x20000600` (ring plus liczniki). Zewnętrzny raport
+  `[HW]` wskazuje `+0x20` w tym bloku jako licznik mechanicznych kurtyn migawki, który
+  trafia do EXIF `ShutterCount` — patrz [04](04-ustawienia.md) §3 i
+  [99](99-zrodla.md).
 
 Szczegóły elektronicznej i kalibracji: [14](14-selektor-efcs.md) §5/§5a.
 

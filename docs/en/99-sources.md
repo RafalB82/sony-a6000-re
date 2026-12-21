@@ -28,6 +28,14 @@ source — treat as hypothesis.
 - **iFixit teardown, Sony a7R II** — `CXD4236-1GG` identification.
 - **`voxivoid/recipe-lab-sony-pmca`** — verified A6000 setting-ID map, with the
   disassembly method documented; single author but methodologically transparent.
+- **`CHIZI11/sony-a6000-shutter-count-re`** (checked 2026-12-21) — sanitized notes on
+  the ILCE-6000 3.21 shutter counter: Backup property `0x01850005` (256 B, `attr=0x0a`),
+  `+0x20` `uint32` LE = mechanical shutter-curtain events (EFCS Off +2/frame, EFCS On
+  +1/frame), matching EXIF `ShutterCount`/`ShutterCount2` before capture; `+0x24`
+  advances +1/frame; `0x003c032d`/`0x003c0339` ruled out as media counters. Includes a
+  reversible write test and safety protocol. External `[HW]` result on **one** 3.21 body,
+  not independently re-run here; the offline 3.21 default corpus confirms the property
+  exists (256 B, `attr=0x0a`, zero-filled). See [04](04-settings-store.md) §3.
 - **`ivica00/bionz-x-research`** — BIONZ X/XR clean-room emulation and mods. Its A6000
   material (`emulators/a6000/`, `docs/a6000/`, `mods/a6000/`) is an **external receipt**
   from `voxivoid` and `Kagander`, with per-claim evidence labels and SHA-256 of the

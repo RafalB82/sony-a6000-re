@@ -16,10 +16,17 @@
 4. **How to read the DFE log buffer** (`0x0102D000`) from the SoC side — would give live
    visibility into sensor initialisation. Still open: the a6000 emulator's kernel-log
    tool reads Sony's own klog ring, not this buffer ([17](17-emulator-and-isp.md)).
-5. **What the remaining ~16 000 properties do.**
+   Lead: the DFE mailbox in newer bodies (`0xFC0300F4..FC`, doorbell
+   `0xFC01E018 BIT(27)`) described in `zv-e10-re`/`prism-research` — see the reference
+   points in [99](99-sources.md).
+5. **What the remaining ~16 000 properties do.** One more is now identified:
+   `0x01850005 + 0x20` is the shutter-curtain counter ([04](04-settings-store.md),
+   closed in §1a).
 6. **Whether the DFE's `SSG`/`DFECAM` blocks expose unused sensor readout modes**
    (binning, line-skipping, alternative windows). This is the one place such modes
-   could live.
+   could live. Method: mode tables and `DrvSGC0`/`SyncSeq`/`P2S`/`RdcW0` interpretation
+   in `zv-e10-re`/`prism-research`, and window tests in open-gate projects — see
+   [99](99-sources.md), "Reference points — sensor readout and DFE".
 7. **Command IDs of the E-mount lens protocol** — needed to build a lens emulator.
    **Partly answered from a reference body:** a note for the **ILCE-5000 (same SoC,
    firmware 1.10)** documents the frame layout
@@ -46,6 +53,7 @@
 | Does the camera call `pvt_ActionExeCaptureStart` on a physical S2? | **open** — physical measurement pending | idem |
 | A fixed ISO 25 600 for the AE model | **open** — there is no Backup id for ISO | idem |
 | Does the lens frame from the A5000 1.10 hold on 3.21? | **open** — not re-checked; the emulator uses it anyway | [17](17-emulator-and-isp.md) §4 |
+| Where is the shutter counter in `Backup.bin`? | **closed** — `0x01850005 + 0x20` (`uint32` LE, 256 B block, `attr=0x0a`): mechanical curtain events, +2/frame EFCS Off, +1/frame EFCS On; equals EXIF `ShutterCount`/`ShutterCount2` before capture. `0x3c032d`/`0x3c0339` are media/content counters, not shutter. Reported `[HW]` by an external contributor on one 3.21 body; not re-run here | [04](04-settings-store.md) §3, [99](99-sources.md) |
 
 ## 2. Method used
 

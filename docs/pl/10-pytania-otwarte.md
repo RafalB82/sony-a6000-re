@@ -14,9 +14,16 @@
 4. **Jak odczytać bufor logów DFE** (`0x0102D000`) od strony SoC — dałoby wgląd w
    inicjalizację matrycy na żywo. Nadal otwarte: narzędzie logu jądra w emulatorze
    a6000 czyta własny klog ring Sony, nie ten bufor ([17](17-emulator-i-isp.md)).
-5. **Co robi pozostałe ~16 000 właściwości.**
+   Trop: mailbox DFE w nowszych korpusach (`0xFC0300F4..FC`, doorbell
+   `0xFC01E018 BIT(27)`) opisany w `zv-e10-re`/`prism-research` — patrz punkty
+   odniesienia w [99](99-zrodla.md).
+5. **Co robi pozostałe ~16 000 właściwości.** Jedna kolejna jest już zidentyfikowana:
+   `0x01850005 + 0x20` to licznik kurtyn migawki ([04](04-ustawienia.md), zamknięte w §1a).
 6. **Czy bloki `SSG`/`DFECAM` DFE nie odsłaniają nieużywanych trybów odczytu matrycy**
    (binning, line-skipping, inne okna). To jedyne miejsce, gdzie takie tryby mogłyby być.
+   Metodyka: tabele trybów i interpretacja `DrvSGC0`/`SyncSeq`/`P2S`/`RdcW0` w
+   `zv-e10-re`/`prism-research`, testy okien w projektach open-gate — patrz
+   [99](99-zrodla.md), „Punkty odniesienia — odczyt matrycy i DFE”.
 7. **ID komend protokołu E-mount** — potrzebne do zbudowania emulatora obiektywu.
    **Częściowo odpowiedziane z ciała referencyjnego:** notatka dla **ILCE-5000 (ten sam
    SoC, firmware 1.10)** dokumentuje layout ramki
@@ -43,6 +50,7 @@
 | Czy kamera woła `pvt_ActionExeCaptureStart` przy fizycznym S2? | **otwarte** — brak pomiaru fizycznego | tamże |
 | Stałe ISO 25 600 dla modelu AE | **otwarte** — nie ma id Backup dla ISO | tamże |
 | Czy ramka obiektywu z A5000 1.10 obowiązuje na 3.21? | **otwarte** — nie sprawdzone ponownie; emulator i tak jej używa | [17](17-emulator-i-isp.md) §4 |
+| Gdzie w `Backup.bin` jest licznik migawki? | **zamknięte** — `0x01850005 + 0x20` (`uint32` LE, blok 256 B, `attr=0x0a`): zdarzenia mechanicznych kurtyn, +2/klatkę EFCS Off, +1/klatkę EFCS On; równa się EXIF `ShutterCount`/`ShutterCount2` przed zdjęciem. `0x3c032d`/`0x3c0339` to liczniki mediów/zawartości, nie migawki. Zgłoszone `[HW]` przez zewnętrznego kontrybutora na jednym 3.21; niepowtórzone tutaj | [04](04-ustawienia.md) §3, [99](99-zrodla.md) |
 
 ## 2. Zastosowana metodyka
 
